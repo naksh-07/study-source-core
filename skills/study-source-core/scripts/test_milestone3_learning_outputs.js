@@ -25,7 +25,7 @@ const {
     renderMindmap,
     renderSlideDeck,
     renderAllDeclarativeArtifacts
-} = require('./render_declarative_artifacts');
+} = require('./archive/render_declarative_artifacts');
 
 const { validateTsvContent } = require('./validate_tsv');
 const { validateMapContent } = require('./validate_map');

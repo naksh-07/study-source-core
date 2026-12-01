@@ -3,7 +3,7 @@ const path = require('path');
 const initSqlJs = require('sql.js');
 const JSZip = require('jszip');
 const { exportChapterToAnki } = require('./export_anki.js');
-const { exportStudyLabProceduralAnki } = require('./export_studylab_procedural_anki.js');
+const { exportStudyLabProceduralAnki } = require('./archive/export_studylab_procedural_anki.js');
 
 async function checkApkg(dbBuffer) {
     const SQL = await initSqlJs();

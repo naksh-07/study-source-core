@@ -140,4 +140,20 @@ runAssertion("Explicit True + Valid Evidence passes all gates", () => {
     assert.strictEqual(result.bmQa, true);
 });
 
+// 7. --only flashcards target alias includes apkg alongside basic & cloze
+runAssertion("--only flashcards target includes basic, cloze, and apkg", () => {
+    const result = evaluateArtifactRouting({
+        subject: "Math",
+        chapter: "Algebra",
+        targets: ["flashcards"],
+        basicCandidateCount: 5,
+        clozeCandidateCount: 5
+    });
+    assert.strictEqual(result.basic, true);
+    assert.strictEqual(result.cloze, true);
+    assert.strictEqual(result.apkg, true);
+    assert.strictEqual(result.notes, false);
+    assert.strictEqual(result.proceduralQuestionBank, false);
+});
+
 console.log(`\n🎉 All ${passCount} routing test assertions passed successfully!`);

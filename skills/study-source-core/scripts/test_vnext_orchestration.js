@@ -35,7 +35,7 @@ const {
 const { getVaultRoot, resolveChapterDir, getCanonicalArtifactPaths } = require('./path_resolver');
 const { validateStudyLabLevels1to7 } = require('./validate_studylab_levels_1_6');
 const { validateApkg } = require('./validate_apkg');
-const { validateProceduralApkg } = require('./validate_studylab_procedural_apkg');
+const { validateProceduralApkg } = require('./archive/validate_studylab_procedural_apkg');
 
 const VAULT_ROOT = getVaultRoot(__dirname);
 const SCRATCH_DIR = path.resolve(__dirname, 'scratch/vnext_orchestration_tests');

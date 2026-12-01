@@ -30,7 +30,7 @@ const initSqlJs = require('sql.js');
 const JSZip = require('jszip');
 const Ajv = require('ajv');
 
-const { exportStudyLabProceduralAnki, generateCompanionManifest } = require('./export_studylab_procedural_anki');
+const { exportStudyLabProceduralAnki, generateCompanionManifest } = require('./archive/export_studylab_procedural_anki');
 const {
     validateStudyLabLevels1to6,
     validateStudyLabLevels1to7,
@@ -43,7 +43,7 @@ const {
     validateLevel7PracticeDepth
 } = require('./validate_studylab_levels_1_6');
 const { validatePracticeQuestionsContent, validateAntiFallbackInvariant } = require('./validate_studylab_practice_questions');
-const { validateSolutionGraphDag, validateHintTierDisclosure } = require('./validate_studylab_procedural_apkg');
+const { validateSolutionGraphDag, validateHintTierDisclosure } = require('./archive/validate_studylab_procedural_apkg');
 const { getVaultRoot, getCanonicalArtifactPaths } = require('./path_resolver');
 const { validateTsvContent } = require('./validate_tsv');
 const { validateImageOcclusionContent } = require('./validate_image_occlusion');

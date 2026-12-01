@@ -139,4 +139,14 @@ runTest("Changing Math runtime policy does not mutate Biology policy", () => {
     if (bioPolicy.notes !== true) throw new Error("Biology policy was mutated!");
 });
 
+runTest("Case-insensitive subject and language_policy override work cleanly", () => {
+    const policy = resolveSubjectPolicy("math", { language_policy: "en" });
+    if (policy.language_policy !== "en") throw new Error(`Expected language_policy 'en', got '${policy.language_policy}'`);
+    if (policy.notes !== true) throw new Error("Expected notes to be true for lowercase 'math'");
+});
+
+expectThrow("Invalid language_policy override fails closed", () => {
+    resolveSubjectPolicy("math", { language_policy: "klingon" });
+}, "Invalid language_policy");
+
 console.log("=== Subject Policy Tests Complete ===");

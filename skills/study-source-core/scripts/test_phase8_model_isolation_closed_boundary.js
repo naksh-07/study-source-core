@@ -5,7 +5,7 @@ const initSqlJs = require('sql.js');
 const JSZip = require('jszip');
 
 const { exportChapterToAnki } = require('./export_anki');
-const { exportStudyLabProceduralAnki } = require('./export_studylab_procedural_anki');
+const { exportStudyLabProceduralAnki } = require('./archive/export_studylab_procedural_anki');
 const { validateApkgContent } = require('./validate_apkg');
 const { ensureAllTestFixtures } = require('./ensure_test_fixtures');
 const { getVaultRoot, getCanonicalArtifactPaths } = require('./path_resolver');

@@ -72,7 +72,7 @@ const { auditNoteContract } = require('./note_contract_audit');
 const { auditSlideDeckPrompt } = require('./slide_deck_prompt_audit');
 const { validateImageOcclusionContent } = require('./validate_image_occlusion');
 const { validateApkg } = require('./validate_apkg');
-const { validateProceduralApkg } = require('./validate_studylab_procedural_apkg');
+const { validateProceduralApkg } = require('./archive/validate_studylab_procedural_apkg');
 const { validateStudyLabLevels1to7 } = require('./validate_studylab_levels_1_6');
 const { verifyArtifactLineage, computeSha256 } = require('./artifact_provenance');
 

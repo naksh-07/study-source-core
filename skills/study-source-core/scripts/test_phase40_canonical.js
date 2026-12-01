@@ -18,8 +18,8 @@ const path = require('path');
 const fs = require('fs');
 const Ajv = require('ajv');
 
-const { exportStudyLabProceduralAnki } = require('./export_studylab_procedural_anki');
-const { validateProceduralApkgContent, validateProceduralApkg, validateSolutionGraphDag, validateHintTierDisclosure } = require('./validate_studylab_procedural_apkg');
+const { exportStudyLabProceduralAnki } = require('./archive/export_studylab_procedural_anki');
+const { validateProceduralApkgContent, validateProceduralApkg, validateSolutionGraphDag, validateHintTierDisclosure } = require('./archive/validate_studylab_procedural_apkg');
 const { validateAntiFallbackInvariant } = require('./validate_studylab_practice_questions');
 
 const SCHEMAS_DIR = path.resolve(__dirname, '../resources/schemas');
@@ -436,7 +436,7 @@ async function runPhase40Tests() {
         const SQL = await initSqlJs();
         const db = new SQL.Database();
         const { initializeAnkiSchema, buildDeckConfigurations, assembleApkgZip } = require('./shared_anki_utils');
-        const { buildProceduralModelDefinition } = require('./export_studylab_procedural_anki');
+        const { buildProceduralModelDefinition } = require('./archive/export_studylab_procedural_anki');
 
         initializeAnkiSchema(db);
         const { decksConfig, dconfConfig, globalConf, nowSecs, nowMs } = buildDeckConfigurations(1700000001, 'TestDeck', 'Desc');

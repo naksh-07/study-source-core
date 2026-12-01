@@ -18,6 +18,7 @@
 'use strict';
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const assert = require('assert');
 const { execFileSync } = require('child_process');
@@ -59,7 +60,7 @@ const { Client } = require('@modelcontextprotocol/sdk/client/index.js');
 const { StdioClientTransport } = require('@modelcontextprotocol/sdk/client/stdio.js');
 
 const VAULT_ROOT = getVaultRoot(__dirname);
-const SCRATCH_DIR = path.resolve(__dirname, 'scratch/master_smoke_test');
+const SCRATCH_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studycore-smoke-'));
 
 let passedTests = 0;
 let failedTests = 0;
@@ -96,7 +97,7 @@ async function main() {
         const validatorFiles = [
             'note_contract_audit.js',
             'validate_apkg.js',
-            'validate_studylab_levels_1_7.js',
+            'validate_studylab_levels_1_6.js',
             'validate_studylab_question_bank.js',
             'validate_tsv.js',
             'validate_image_occlusion.js',
@@ -417,20 +418,43 @@ async function main() {
         assert(Array.isArray(statusObj.chapters), 'statusObj.chapters must be an array');
         assert(statusObj.chapters.length >= 3, `Expected >= 3 vault chapters, got ${statusObj.chapters.length}`);
 
+        // 2 & 3. Stage temp vault in os.tmpdir() so studycore verify never mutates tracked Study Materials/
+        const tempVerifyVault = path.join(SCRATCH_DIR, 'verify_vault');
+        fs.mkdirSync(path.join(tempVerifyVault, '.agents'), { recursive: true });
+        fs.cpSync(
+            path.resolve(VAULT_ROOT, 'Study Materials/Physics/Newton-Laws-Friction'),
+            path.join(tempVerifyVault, 'Study Materials/Physics/Newton-Laws-Friction'),
+            { recursive: true }
+        );
+        fs.cpSync(
+            path.resolve(VAULT_ROOT, 'Study Materials/Map/Europe'),
+            path.join(tempVerifyVault, 'Study Materials/Map/Europe'),
+            { recursive: true }
+        );
+        const verifyEnv = { ...process.env, STUDYCORE_VAULT_ROOT: tempVerifyVault };
+
         // 2. studycore verify Physics Newton-Laws-Friction --json
-        const physVerifyOutput = execFileSync('node', [cliPath, 'verify', 'Physics', 'Newton-Laws-Friction', '--json'], { encoding: 'utf8' });
+        const physVerifyOutput = execFileSync('node', [cliPath, 'verify', 'Physics', 'Newton-Laws-Friction', '--json'], {
+            encoding: 'utf8',
+            cwd: tempVerifyVault,
+            env: verifyEnv
+        });
         const physObj = JSON.parse(physVerifyOutput);
         assert.strictEqual(physObj.status, 'SUCCESS', 'verify Physics Newton-Laws-Friction must succeed');
         assert.strictEqual(physObj.results.every(r => r.passed), true, 'All physics checks must pass');
 
         // 3. studycore verify Map Europe --json
-        const mapVerifyOutput = execFileSync('node', [cliPath, 'verify', 'Map', 'Europe', '--json'], { encoding: 'utf8' });
+        const mapVerifyOutput = execFileSync('node', [cliPath, 'verify', 'Map', 'Europe', '--json'], {
+            encoding: 'utf8',
+            cwd: tempVerifyVault,
+            env: verifyEnv
+        });
         const mapObj = JSON.parse(mapVerifyOutput);
         assert.strictEqual(mapObj.status, 'SUCCESS', 'verify Map Europe must succeed');
         assert.strictEqual(mapObj.results.every(r => r.passed), true, 'All map checks must pass');
     });
 
-    await runSmokeCheck('STAGE 4', '4.2 MCP Server Stdio Transport: Discovers & invokes 6 deterministic tools', async () => {
+    await runSmokeCheck('STAGE 4', '4.2 MCP Server Stdio Transport: Discovers & invokes 5 active deterministic tools', async () => {
         const serverScript = path.resolve(__dirname, 'mcp_server.js');
         const transport = new StdioClientTransport({
             command: 'node',
@@ -446,7 +470,6 @@ async function main() {
             const toolNames = toolsRes.tools.map(t => t.name);
             const expectedTools = [
                 'export_anki_package',
-                'export_studylab_procedural_package',
                 'validate_artifact',
                 'resolve_subject_policy',
                 'ingest_source_to_evidence_pack',
@@ -455,6 +478,7 @@ async function main() {
             for (const t of expectedTools) {
                 assert(toolNames.includes(t), `MCP server missing expected tool: ${t}`);
             }
+            assert(!toolNames.includes('export_studylab_procedural_package'), 'Retired export_studylab_procedural_package must not be exposed');
 
             // Test 2: resolve_subject_policy
             const mathPolicyCall = await client.callTool({
@@ -516,15 +540,17 @@ async function main() {
     // =========================================================================
     console.log('\n--- STAGE 5: Adversarial Blast-Radius & Fail-Closed Invariants ---');
 
-    await runSmokeCheck('STAGE 5', '5.1 Path Traversal Penetration: Rejects unauthorized directory references', async () => {
+    await runSmokeCheck('STAGE 5', '5.1 Path Traversal Penetration: Rejects unauthorized existing outside-vault directory', async () => {
         const { exportChapterToAnki } = require('./export_anki');
+        const outsideVaultDir = path.resolve(VAULT_ROOT, '..');
+        assert(fs.existsSync(outsideVaultDir), `Expected outside-vault directory to exist: ${outsideVaultDir}`);
         let threw = false;
         try {
-            await exportChapterToAnki('../../../etc/passwd', { cleanIntermediates: false });
+            await exportChapterToAnki(outsideVaultDir, { cleanIntermediates: false });
         } catch (err) {
             threw = true;
         }
-        assert.strictEqual(threw, true, 'exportChapterToAnki must fail closed on path traversal');
+        assert.strictEqual(threw, true, 'exportChapterToAnki must fail closed on outside-vault path traversal');
     });
 
     await runSmokeCheck('STAGE 5', '5.2 Question Bank Hint Leak Penetration: Detects leaked answers in Tier 1/2 hints', () => {

@@ -26,7 +26,7 @@ const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
 
-const { exportChapterToAnki, parseTsvFile } = require('./export_anki');
+const { exportChapterToAnki, parseTsvFile, deduplicateBasicAgainstCloze } = require('./export_anki');
 const { validateApkg, validateApkgContent } = require('./validate_apkg');
 const {
     cleanPackagingIntermediates,
@@ -500,6 +500,19 @@ async function main() {
         assert.strictEqual(res.success, true);
         assert.strictEqual(res.counts.basicNotes, 1, '1:1 duplicate Basic card must be filtered, leaving 1 distinct Basic card');
         assert.strictEqual(res.counts.clozeNotes, 2, 'Both Cloze cards must be retained');
+    });
+
+    await runTest('Negative 15: deduplicateBasicAgainstCloze does not delete valid Basic cards with empty or short (<3 char) bBack', () => {
+        const basicRows = [
+            { col0: 'Which integer is the multiplicative identity in arithmetic?', col1: '1', col2: 'Math::Identity' },
+            { col0: 'What value has zero divisors in this arithmetic ring?', col1: '', col2: 'Math::Ring' }
+        ];
+        const clozeRows = [
+            { col0: 'In arithmetic, {{c1::12}} is divisible by {{c2::4}} and the ring identity is distinct.', col1: 'Note', col2: 'Math::Ring' }
+        ];
+        const dedupRes = deduplicateBasicAgainstCloze(basicRows, clozeRows);
+        assert.strictEqual(dedupRes.removedCount, 0, 'Empty or <3-char bBack must never trigger false-positive substring deduplication');
+        assert.strictEqual(dedupRes.filteredBasicRows.length, 2, 'Both valid Basic cards must be retained');
     });
 
     // -------------------------------------------------------------------------

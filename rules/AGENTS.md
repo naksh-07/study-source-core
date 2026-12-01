@@ -12,10 +12,10 @@
    - `core-notes` $\to$ `Notes/*_Notes.md`
    - `core-basic-anki` $\to$ `Basic/*_Basic.tsv`
    - `core-cloze-anki` $\to$ `Cloze/*_Cloze.tsv`
-   - `core-image-occlusion` $\to$ `ImageOcclusion/*_IO.json`
-   - `core-mindmap` $\to$ `Map/*_Map.json` & `Map/*_Mindmap.md`
-   - `core-slide-deck` $\to$ `SlideDeck/*_SlideDeck.md`
-   - `math-apkg-author` / `reasoning-apkg-author` / `physics-numerical-apkg-author` / `chemistry-numerical-apkg-author` $\to$ `Practice/*_Questions.md`
+   - `core-image-occlusion` $\to$ `ImageOcclusion/*_ImageOcclusion.json`
+   - `core-mindmap` $\to$ `MindMap/*.mindmap.json`
+   - `core-slide-deck` $\to$ `SlideDeck/*_SlideDeckPrompt.md`
+   - `math-apkg-author` / `reasoning-apkg-author` / `physics-numerical-apkg-author` / `chemistry-numerical-apkg-author` $\to$ `Questions/*_Questions.md`
 
 2. **Parent Self-Execution Ban**:
    The parent orchestrator coordinates, routes, gates, and audits, but NEVER authors specialist deliverables directly. All artifact writing is strictly delegated to designated specialist subagents.

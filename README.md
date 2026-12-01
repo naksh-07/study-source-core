@@ -4,9 +4,9 @@
 [![Test Suites](https://img.shields.io/badge/Tests-45%2F45%20PASS%20(100%25)-brightgreen?style=flat-square&logo=vitest)](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/skills/study-source-core/scripts/run_all_tests.js)
 [![Smoke Gates](https://img.shields.io/badge/Smoke%20Gates-19%2F19%20PASS%20(Zero--Mock)-success?style=flat-square)](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/skills/study-source-core/scripts/run_master_smoke_test.js)
 [![Doctor Checks](https://img.shields.io/badge/Doctor-8%2F8%20HEALTHY-blue?style=flat-square)](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/skills/study-source-core/scripts/doctor.js)
-[![Architecture](https://img.shields.io/badge/Architecture-Clean%20Triad%20(ADR--25)-orange?style=flat-square)](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/DECISIONS.md)
+[![Architecture](https://img.shields.io/badge/Architecture-Clean%20Triad%20(ADR--25)-orange?style=flat-square)](.agents/DECISIONS.md)
 [![Platform](https://img.shields.io/badge/Platform-Antigravity%202.0%20Native-blueviolet?style=flat-square)](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/skills/study-source-core/SKILL.md)
-[![MCP Server](https://img.shields.io/badge/MCP%20Server-6%20Tools%20Active-informational?style=flat-square)](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/skills/study-source-core/scripts/mcp_server.js)
+[![MCP Server](https://img.shields.io/badge/MCP%20Server-5%20Tools%20Active-informational?style=flat-square)](skills/study-source-core/scripts/mcp_server.js)
 
 > **Canonical Architecture**: [`ARCHITECTURE.md`](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/ARCHITECTURE.md)  
 > **Master Changelog**: [`CHANGELOG.md`](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/CHANGELOG.md)  
@@ -115,7 +115,7 @@ Every subject domain is governed by its authoritative blueprint under [`docs/sub
 | **1. Calculational STEM** | Mathematics, Physics, Physical Chemistry | • **Question Bank** (`Questions.md`) with 4-option MCQs, 3-tier hints & solution DAGs<br>• **Atomic Formula Anki** (5–10s reflex recall via `_Anki.apkg`)<br>• **Lean Conceptual Notes** (mental models, FBDs, derivations) | ❌ Multi-step scratchpad algebra in Anki<br>❌ Narrative essay notes & lecture transcripts<br>❌ Mindmaps and slide decks as study tools |
 | **2. Deductive Logic** | Reasoning, Syllogisms, Arrangement Puzzles | • **Deductive Question Bank** (`Questions.md`) with Logic DAGs & constraint tables<br>• **Notation & Fallacy Anki** (5–10s rule cards)<br>• **Visual Decision Schematics** | ❌ Memorizing puzzle steps/solutions in Anki<br>❌ Prose essay notes |
 | **3. Declarative High-Fact** | History, Polity, Inorganic Chemistry | • **High-Density Spaced Anki** (Basic & Cloze cards via `_Anki.apkg`)<br>• **Thematic Comparative Notes** (chronological timelines, treaties, comparative tables) | ❌ Procedural Question Banks<br>❌ 50-branch rainbow mindmaps |
-| **4. Visual-Spatial** | Map, Geography, Biology Anatomy | • **Native Anki Image Occlusion** (`_IO.json` + SVG masks with true coordinates)<br>• **Terminology Cloze Anki** (geographic features, anatomical labels)<br>• **Spatial Anchor Notes** | ❌ Pure text border/location cards<br>❌ Procedural numerical question banks |
+| **4. Visual-Spatial** | Map, Geography, Biology Anatomy | • **Native Anki Image Occlusion** (`_ImageOcclusion.json` + SVG masks with true coordinates)<br>• **Terminology Cloze Anki** (geographic features, anatomical labels)<br>• **Spatial Anchor Notes** | ❌ Pure text border/location cards<br>❌ Procedural numerical question banks |
 
 ---
 
@@ -126,11 +126,11 @@ Every subject domain is governed by its authoritative blueprint under [`docs/sub
 | **Notes** | `Notes/<Chapter>_Notes.md` | Obsidian Markdown + YAML frontmatter | Conceptual Anchor & Error Reference | Active Primary |
 | **Basic Flashcards** | `Basic/<Chapter>_Basic.tsv` | 3-column TSV → Anki import | Atomic Factual Recall | Active Primary |
 | **Cloze Flashcards** | `Cloze/<Chapter>_Cloze.tsv` | Cloze `{{c1::}}` TSV → Anki import | Contextual Vocabulary & Formulas | Active Primary |
-| **Image Occlusion** | `ImageOcclusion/<Chapter>_IO.json` | SVG coordinate mask manifest | Spatial Memory (Anatomy / Maps) | Active Primary |
+| **Image Occlusion** | `ImageOcclusion/<Chapter>_ImageOcclusion.json` | SVG coordinate mask manifest | Spatial Memory (Anatomy / Maps) | Active Primary |
 | **Unified Deck** | `<Chapter>_Anki.apkg` | Compiled Anki Package (`.apkg`) | Spaced Repetition Reflex Memory | Active Primary |
 | **Practice Question Bank** | `Questions/<Chapter>_Questions.md` | Markdown Question Bank (4-option MCQs, 3-tier hints, DAGs) | Pen-and-Paper Deliberate Practice | Active Primary (STEM / Reasoning) |
-| **MindMap** | `MindMap/<Chapter>_MindMap.md` | Mermaid diagram + JSON concept tree | Spatial Chapter Orientation | Conditional (Non-STEM) |
-| **Slide Deck** | `SlideDeck/<Chapter>_SlideDeck.md` | Marp presentation deck | Quick Pedagogical Walkthrough | Conditional |
+| **MindMap** | `MindMap/<Chapter>.mindmap.json` | JSON concept tree / Mermaid diagram | Spatial Chapter Orientation | Conditional (Non-STEM) |
+| **Slide Deck** | `SlideDeck/<Chapter>_SlideDeckPrompt.md` | Marp presentation prompt | Quick Pedagogical Walkthrough | Conditional |
 | **Procedural APKG** | `StudyLab/<Chapter>_StudyLab_Procedural.apkg` | Anki `.apkg` binary | Interactive Step Cards | Permanently Archived (ADR-24 / ADR-25) |
 
 ---
@@ -145,7 +145,6 @@ StudySourceCore/
 ├── ARCHITECTURE.md                 ← Canonical 6-Tier Architecture & Contract Matrix
 ├── ROADMAP.md                      ← Master Implementation Roadmap (Phases 0–23 Certified)
 ├── CONTRIBUTING.md                 ← Developer workflow, testing, PR guidelines
-├── DECISIONS.md                    ← Architectural Decision Records (ADR-01 through ADR-25)
 │
 ├── docs/                           ← Tier 1: Canonical Technical Specifications & Blueprints
 │   ├── LEARNING_PRINCIPLES.md      ← Cognitive load, 4-stage progression, 17 dimensions
@@ -173,6 +172,7 @@ StudySourceCore/
 │   ├── DATA_FLOW.md                ← End-to-End Pipeline & Message Schemas
 │   ├── EXECUTION_LIFECYCLE.md      ← 3-Wave Protocol, Concurrency Caps, Timeouts
 │   ├── FREEZE_MAP.md               ← 5-Tier Component Governance
+│   ├── DECISIONS.md                ← Architectural Decision Records (ADR-01 through ADR-25)
 │   ├── TROUBLESHOOTING.md          ← Diagnostic Trees for 9 Failure Classes
 │   ├── SKILLS.md                   ← Skills Registry
 │   ├── RESOURCES.md                ← Schemas & Contracts Index
@@ -219,7 +219,7 @@ StudySourceCore coordinates **14 specialized, single-responsibility subagents** 
 | [`core-notes`](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/.agents/agents/core-notes.md) | Obsidian Markdown notes with YAML frontmatter | — |
 | [`core-basic-anki`](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/.agents/agents/core-basic-anki.md) | Atomic Q&A flashcards (3-column TSV) | `ZERO_BASIC_CANDIDATES` |
 | [`core-cloze-anki`](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/.agents/agents/core-cloze-anki.md) | Cloze deletion flashcards (`{{c1::}}` TSV) | `ZERO_CLOZE_CANDIDATES` |
-| [`core-image-occlusion`](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/.agents/agents/core-image-occlusion.md) | SVG bounding-box IO manifest (`_IO.json`) | `NO_IO_CANDIDATES` |
+| [`core-image-occlusion`](.agents/agents/core-image-occlusion.md) | SVG bounding-box IO manifest (`_ImageOcclusion.json`) | `NO_IO_CANDIDATES` |
 | [`core-mindmap`](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/.agents/agents/core-mindmap.md) | Mermaid mindmap + JSON tree | `NO_RELATIONAL_TOPOLOGY` |
 | [`core-slide-deck`](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/.agents/agents/core-slide-deck.md) | Marp presentation deck | `DECK_WORTHINESS_BELOW_THRESHOLD` |
 
@@ -317,20 +317,19 @@ npm test             # 45 automated CommonJS test suites (100% green, ~37s)
 
 ## Model Context Protocol (MCP) Server Setup
 
-StudySourceCore includes a native Model Context Protocol (MCP) server located at [`skills/study-source-core/scripts/mcp_server.js`](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/skills/study-source-core/scripts/mcp_server.js), exposing 6 deterministic tools via `stdio` transport (complete specification: [`docs/MCP_SERVER_API.md`](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/docs/MCP_SERVER_API.md)):
+StudySourceCore includes a native Model Context Protocol (MCP) server located at [`skills/study-source-core/scripts/mcp_server.js`](skills/study-source-core/scripts/mcp_server.js), exposing 5 active deterministic tools via `stdio` transport (complete specification: [`docs/MCP_SERVER_API.md`](docs/MCP_SERVER_API.md)):
 
 | MCP Tool | Operational Purpose |
 |---|---|
 | `export_anki_package` | Compiles Basic, Cloze, and Image Occlusion flashcards into one unified standard Anki `.apkg` package with mathematical formula containment deduplication. |
-| `export_studylab_procedural_package` | Compiles STEM StudyLab practice questions, solution DAGs, and 3-tier progressive hints into an interactive procedural `.apkg` package (Archived in production). |
-| `validate_artifact` | Validates artifacts against pedagogical contracts (TSVs, StudyLab JSONs, LaTeX math syntax, Mermaid diagrams, APKG SQLite integrity). |
+| `validate_artifact` | Validates artifacts against pedagogical contracts (TSVs, StudyLab JSONs, Question Banks, LaTeX math syntax, Mermaid diagrams, APKG SQLite integrity). |
 | `resolve_subject_policy` | Resolves authoritative artifact eligibility rules and domain suppressions for any academic subject. |
 | `ingest_source_to_evidence_pack` | Deterministically slices and extracts source text via PyMuPDF/OCR into SHA-256 evidence packs. |
 | `query_procedural_contract` | Queries canonical contracts, solution DAG molds, and hint specifications directly from SQLite WAL `procedural.db`. |
 
 ### Antigravity Configuration (`mcp_config.json`)
 
-To configure the StudySourceCore MCP server in Google Antigravity, add the `studysource-core` entry to your Antigravity configuration file (`mcp_config.json`):
+To configure the StudySourceCore MCP server in Google Antigravity, add the `studysource-core` entry to your workspace `mcp_config.json`:
 
 ```json
 {
@@ -338,15 +337,12 @@ To configure the StudySourceCore MCP server in Google Antigravity, add the `stud
     "studysource-core": {
       "command": "node",
       "args": [
-        "C:/Users/Suraj/Documents/Antigravity/Studycore/skills/study-source-core/scripts/mcp_server.js"
+        "skills/study-source-core/scripts/mcp_server.js"
       ]
     }
   }
 }
 ```
-
-> [!IMPORTANT]
-> Replace the argument path above with the exact absolute path to `mcp_server.js` on your local filesystem.
 
 ---
 
@@ -429,7 +425,7 @@ To safely update StudySourceCore when upstream updates or schema improvements ar
 
 ## Key Design Decisions (ADRs)
 
-See [`DECISIONS.md`](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/DECISIONS.md) for the full Architectural Decision Record log (ADR-01 through ADR-25).
+See [`.agents/DECISIONS.md`](.agents/DECISIONS.md) for the full Architectural Decision Record log (ADR-01 through ADR-25).
 
 | ADR | Title & Key Decision |
 |---|---|
@@ -465,17 +461,18 @@ See [`DECISIONS.md`](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/DECI
 
 | Document | Purpose |
 |---|---|
-| [`CHANGELOG.md`](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/CHANGELOG.md) | Authoritative Keep a Changelog history (v1.0.0 through v1.2.0-stable) |
-| [`AGENTS.md`](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/AGENTS.md) | Master registry of all 14 agents (14-section standard spec) |
-| [`OWNERSHIP.md`](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/OWNERSHIP.md) | Single Responsibility Matrix — who writes what |
-| [`DATA_FLOW.md`](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/DATA_FLOW.md) | End-to-end 6-stage transformation pipeline & message schemas |
-| [`EXECUTION_LIFECYCLE.md`](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/EXECUTION_LIFECYCLE.md) | 3-Wave protocol, concurrency rules, timeout budgets |
-| [`FREEZE_MAP.md`](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/FREEZE_MAP.md) | 5-Tier governance — what is FROZEN vs MUTABLE |
-| [`TROUBLESHOOTING.md`](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/TROUBLESHOOTING.md) | Diagnostic trees for 9 failure classes |
-| [`SCRIPTS.md`](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/SCRIPTS.md) | CLI script reference with exit codes & usage |
-| [`RESOURCES.md`](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/RESOURCES.md) | 38 JSON schemas and rulebooks index |
-| [`docs/audits/FINAL_360_AUDIT_REPORT.md`](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/docs/audits/FINAL_360_AUDIT_REPORT.md) | Multi-expert 360-degree audit report & remediation scorecard |
-| [`skills/study-source-core/resources/workflow.md`](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/skills/study-source-core/resources/workflow.md) | Full 11-phase workflow specification |
+| [`CHANGELOG.md`](CHANGELOG.md) | Authoritative Keep a Changelog history (v1.0.0 through v1.2.0-stable) |
+| [`AGENTS.md`](AGENTS.md) | Master registry of all 14 agents (14-section standard spec) |
+| [`.agents/OWNERSHIP.md`](.agents/OWNERSHIP.md) | Single Responsibility Matrix — who writes what |
+| [`.agents/DATA_FLOW.md`](.agents/DATA_FLOW.md) | End-to-end 6-stage transformation pipeline & message schemas |
+| [`.agents/EXECUTION_LIFECYCLE.md`](.agents/EXECUTION_LIFECYCLE.md) | 3-Wave protocol, concurrency rules, timeout budgets |
+| [`.agents/FREEZE_MAP.md`](.agents/FREEZE_MAP.md) | 5-Tier governance — what is FROZEN vs MUTABLE |
+| [`.agents/DECISIONS.md`](.agents/DECISIONS.md) | Architectural Decision Records (ADR-01 through ADR-25) |
+| [`.agents/TROUBLESHOOTING.md`](.agents/TROUBLESHOOTING.md) | Diagnostic trees for 9 failure classes |
+| [`.agents/SCRIPTS.md`](.agents/SCRIPTS.md) | CLI script reference with exit codes & usage |
+| [`.agents/RESOURCES.md`](.agents/RESOURCES.md) | JSON schemas and rulebooks index |
+| [`docs/audits/FINAL_360_AUDIT_REPORT.md`](docs/audits/FINAL_360_AUDIT_REPORT.md) | Multi-expert 360-degree audit report & remediation scorecard |
+| [`skills/study-source-core/resources/workflow.md`](skills/study-source-core/resources/workflow.md) | Full 11-phase workflow specification |
 
 ---
 
@@ -485,7 +482,7 @@ See [`DECISIONS.md`](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/DECI
 - **Runtime**: Node.js v20+ / v22+ LTS (ES Modules & CommonJS interop)
 - **Schema & Type Validation**: `ajv` v8 (Draft-07 JSON Schema) + `zod` (`^3.24.0`)
 - **APKG Binary Compilers**: `better-sqlite3` + `jszip` (pure-memory SQLite streaming compiler with mathematical formula deduplication)
-- **MCP Server**: `@modelcontextprotocol/sdk` (`^1.30.0`) — exposing 6 deterministic tools (see [`docs/MCP_SERVER_API.md`](file:///c:/Users/Suraj/Documents/Antigravity/Studycore/docs/MCP_SERVER_API.md))
+- **MCP Server**: `@modelcontextprotocol/sdk` (`^1.30.0`) — exposing 5 active deterministic tools (see [`docs/MCP_SERVER_API.md`](docs/MCP_SERVER_API.md))
 - **Test Framework**: `vitest` v4 + CommonJS test harness (45 isolated suites passing 100% green in ~37s)
 - **Presentation**: Marp (Markdown to slides)
 - **Vault**: Obsidian (PKM with Wikilinks)

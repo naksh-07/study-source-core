@@ -15,6 +15,7 @@
  */
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const assert = require('assert');
 
@@ -24,7 +25,10 @@ const { getVaultRoot } = require('./path_resolver');
 
 const VAULT_ROOT = getVaultRoot(__dirname);
 const MANIFEST_PATH = path.join(__dirname, '..', 'resources', 'subject-skill-manifest.json');
-const REPORT_OUTPUT_PATH = path.resolve(VAULT_ROOT, 'docs/audits/SUBJECT_ROUTING_MATRIX_AUDIT.md');
+const WRITE_AUDIT_DOC = process.argv.includes('--write-audit-doc');
+const REPORT_OUTPUT_PATH = WRITE_AUDIT_DOC
+    ? path.resolve(VAULT_ROOT, 'docs/audits/SUBJECT_ROUTING_MATRIX_AUDIT.md')
+    : path.join(os.tmpdir(), 'SUBJECT_ROUTING_MATRIX_AUDIT.md');
 
 const CANONICAL_SUBJECTS = [
     'Biology',

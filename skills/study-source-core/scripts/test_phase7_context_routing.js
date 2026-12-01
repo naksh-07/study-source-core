@@ -23,6 +23,8 @@ const {
     verifyContextProvenance,
     TASK_SECTION_RULES
 } = require('./context_planner');
+const { ingestSourceToEvidencePack, persistEvidencePack } = require('./evidence_ingestion_engine');
+const os = require('os');
 
 const {
     MODEL_CLASSES,
@@ -306,6 +308,61 @@ async function main() {
         assert(proceduralPlan.context_slice_content.includes('## 4. Problem Pattern Archetypes'), 'Procedural task must include Problem Patterns');
         assert(proceduralPlan.context_slice_content.includes('## 5. Authentic Source Problems & PYQs'), 'Procedural task must include Authentic Problems');
         assert(!proceduralPlan.context_slice_content.includes('## 2. Core Concepts & Definitions'), 'Procedural task must omit non-procedural general concepts');
+    });
+
+    await runTest('UNIT', 'TEST-1.8', 'evidence_ingestion_engine -> context_planner preserves CHUNKS/CONCEPTS/FORMULAS/PATTERNS/PROBLEMS and fails closed on missing evidence path', () => {
+        const tmpSliceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'studycore-ev-slice-'));
+        try {
+            const pack = ingestSourceToEvidencePack({
+                source_id: 'src.math.slice_test',
+                subject: 'Math',
+                chapter: 'SliceTest',
+                concepts: [{ name: 'Prime Factor', definition: 'Unique decomposition into primes.' }],
+                formulas: [{ name: 'Product Rule', formula: 'LCM(a,b) \\times HCF(a,b) = a \\times b' }],
+                problem_patterns: [{ pattern_id: 'pat-01', title: 'Product Identity', deep_structure: 'Use product rule' }],
+                practice_problems: [{ id: 'q-01', stem: 'Find LCM of 6 and 8.', answer: '24' }]
+            }, { subject: 'Math', chapter: 'SliceTest' });
+
+            const persisted = persistEvidencePack(pack, tmpSliceDir);
+
+            const notesPlan = planContextSlice({
+                subject: 'Math',
+                chapter: 'SliceTest',
+                artifactKey: 'notes',
+                specialist: 'core-notes',
+                evidencePack: persisted.markdownPath,
+                evidenceHash: pack.evidence_hash
+            });
+            assert(notesPlan.context_slice_content.includes('Extracted Concepts'), 'notes slice must include CONCEPTS');
+            assert(notesPlan.context_slice_content.includes('Master Formulas'), 'notes slice must include FORMULAS');
+            assert(!notesPlan.context_slice_content.includes('Granular Source Chunks'), 'notes slice must separate CHUNKS from METADATA/CONCEPTS');
+
+            const qbPlan = planContextSlice({
+                subject: 'Math',
+                chapter: 'SliceTest',
+                artifactKey: 'proceduralQuestionBank',
+                specialist: 'math-apkg-author',
+                evidencePack: persisted.markdownPath,
+                evidenceHash: pack.evidence_hash
+            });
+            assert(qbPlan.context_slice_content.includes('Master Formulas'), 'qbank slice must include FORMULAS');
+            assert(qbPlan.context_slice_content.includes('Problem Pattern Archetypes'), 'qbank slice must include PATTERNS');
+            assert(qbPlan.context_slice_content.includes('Authentic Source Problems'), 'qbank slice must include PROBLEMS');
+
+            const missingPath = path.join(tmpSliceDir, 'nonexistent_evidence_pack.md');
+            assert.throws(() => {
+                planContextSlice({
+                    subject: 'Math',
+                    chapter: 'SliceTest',
+                    artifactKey: 'notes',
+                    specialist: 'core-notes',
+                    evidencePack: missingPath,
+                    evidenceHash: pack.evidence_hash
+                });
+            }, /CONTEXT_PROVENANCE_FAILURE/);
+        } finally {
+            fs.rmSync(tmpSliceDir, { recursive: true, force: true });
+        }
     });
 
     // =========================================================================

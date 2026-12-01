@@ -18,9 +18,9 @@ const initSqlJs = require('sql.js');
 const JSZip = require('jszip');
 
 const { exportChapterToAnki } = require('./export_anki');
-const { exportStudyLabProceduralAnki } = require('./export_studylab_procedural_anki');
+const { exportStudyLabProceduralAnki } = require('./archive/export_studylab_procedural_anki');
 const { validateApkg } = require('./validate_apkg');
-const { validateProceduralApkg } = require('./validate_studylab_procedural_apkg');
+const { validateProceduralApkg } = require('./archive/validate_studylab_procedural_apkg');
 const { validateProceduralContent } = require('./validate_studylab_procedural');
 const { validatePracticeQuestionsContent } = require('./validate_studylab_practice_questions');
 const { auditNoteContract } = require('./note_contract_audit');

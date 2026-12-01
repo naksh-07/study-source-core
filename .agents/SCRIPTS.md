@@ -25,7 +25,7 @@ StudySourceCore maintains 39 executable tools and test suites organized into fun
 | `cleanup_transients.js` | `UTILITY` | Node.js | Safely cleans up temporary build files while strictly preserving user deliverables. | `project_orchestrator` | `ACTIVE` |
 | `cross_artifact_checker.js` | `VALIDATION` | Node.js | Cross-checks factual consistency and structural alignment across Notes, Anki, Mindmap, Slides, and Question Banks; shields against stopword entity collisions. | `bm-qa` | `ACTIVE` |
 | `export_anki.js` | `PACKAGING` | Node.js | Compiles Basic, Cloze, and Image Occlusion artifacts into a standard Anki `.apkg`. | `project_orchestrator` (Wave 2) | `ACTIVE` |
-| `export_studylab_procedural_anki.js` | `PACKAGING` | Node.js | Compiles StudyLab procedural problem patterns, solution DAGs, and 3-tier hints into interactive APKGs. | StudyLab Specialist Agents (Wave 1) | `FROZEN` |
+| `archive/export_studylab_procedural_anki.js` | `PACKAGING` | Node.js | Legacy StudyLab procedural APKG compiler (archived per ADR-24/ADR-25). | StudyLab Archive | `ARCHIVED` |
 | `latex_validator.js` | `VALIDATION` | Node.js | Validates LaTeX math syntax, equation delimiters, environments, fractions, and symbols; exports `validateLatexContent` with escaped `\$` dollar isolation. | `math-apkg-author`, `physics-numerical-apkg-author`, `bm-qa`, `mcp_server` | `ACTIVE` |
 | `link_audit.js` | `AUDIT` | Node.js | Audits Obsidian wikilinks across Markdown notes and verifies absence of dead links. | `bm-graph` | `ACTIVE` |
 | `mermaid_validator.js` | `VALIDATION` | Node.js | Validates Mermaid diagram and mindmap syntax, node connections, and formatting; exports `validateMermaidContent`. | `core-mindmap`, `mcp_server` | `ACTIVE` |
@@ -42,15 +42,14 @@ StudySourceCore maintains 39 executable tools and test suites organized into fun
 | `validate_apkg.js` | `VALIDATION` | Node.js | Validates SQLite database tables, card counts, note models, and zip structure in APKGs. | `project_orchestrator` / CI | `ACTIVE` |
 | `validate_image_occlusion.js` | `VALIDATION` | Node.js | Validates Image Occlusion JSON manifests and SVG bounding box coordinates ($[0..100]$). | `core-image-occlusion` | `ACTIVE` |
 | `validate_map.js` | `VALIDATION` | Node.js | Validates geospatial bounding boxes, lat/long coordinates, and landmark metadata. | `core-image-occlusion` | `ACTIVE` |
-| `validate_studylab_levels_1_6.js` | `VALIDATION` | Node.js | Multi-stage validator verifying StudyLab procedural integrity across Levels 1 to 6. | StudyLab Specialists | `ACTIVE` |
-| `validate_studylab_levels_1_7.js` | `VALIDATION` | Node.js | Top-level execution harness for end-to-end Level 1–7 validation including compiled APKG. | `project_orchestrator` / Physical Gate | `ACTIVE` |
+| `validate_studylab_levels_1_6.js` | `VALIDATION` | Node.js | Multi-stage validator verifying StudyLab procedural integrity across Levels 1 to 7 (`validateStudyLabLevels1to7`). | StudyLab Specialists / Physical Gate | `ACTIVE` |
 | `validate_studylab_practice_questions.js` | `VALIDATION` | Node.js | Validates JSON syntax and pedagogical quality of authentic practice questions. | StudyLab Specialists | `ACTIVE` |
 | `validate_studylab_procedural.js` | `VALIDATION` | Node.js | Validates StudyLab procedural problem patterns against domain rules and schemas. | StudyLab Specialists | `ACTIVE` |
 | `context_planner.js` | `PROVENANCE` | Node.js | Generates task-scoped context slices with token budgeting and SHA-256 provenance verification. | Orchestrator (`orchestration_engine.js`) | `ACTIVE` |
 | `model_routing_policy.js` | `ROUTING` | Node.js | Dynamically routes tasks to CHEAP, DEFAULT, or STRONG capability classes based on complexity and context size. | Orchestrator (`orchestration_engine.js`) | `ACTIVE` |
 | `retry_policy.js` | `ROUTING` | Node.js | Classifies failures into 11 failure classes and 4 retry classes, enforcing mission ceilings and targeted adaptations. | Orchestrator (`orchestration_engine.js`) | `ACTIVE` |
 | `execution_state.js` | `UTILITY` | Node.js | Checkpoints task lifecycle states, model decisions, and completion records into `scratch/execution-state.json`. | Orchestrator (`orchestration_engine.js`) | `ACTIVE` |
-| `validate_studylab_procedural_apkg.js` | `VALIDATION` | Node.js | Deep validator for procedural SQLite schema, Anki Model 1600000004 fields, and options. | `adversarial-apkg-reviewer` | `ACTIVE` |
+| `archive/validate_studylab_procedural_apkg.js` | `VALIDATION` | Node.js | Legacy deep validator for procedural SQLite schema, Anki Model 1600000004 fields, and options (archived per ADR-24/ADR-25). | `adversarial-apkg-reviewer` | `ARCHIVED` |
 | `validate_studylab_question_bank.js` | `VALIDATION` | Node.js | Validates canonical Question Bank JSON schemas and rendered Markdown Question Bank files. | Procedural Specialists / `orchestration_engine` | `ACTIVE` |
 | `validate_tsv.js` | `VALIDATION` | Node.js | Validates TSV structure, tab delimiters, and field counts for Basic and Cloze cards. | `core-basic-anki`, `core-cloze-anki` | `ACTIVE` |
 | `vault_indexer.js` | `UTILITY` | Node.js | Indexes Markdown notes, headers, wikilinks, and tags across the Obsidian vault. | `bm-graph` | `ACTIVE` |
@@ -130,14 +129,8 @@ node skills/study-source-core/scripts/validate_studylab_practice_questions.js --
 # Validate procedural problem patterns JSON
 node skills/study-source-core/scripts/validate_studylab_procedural.js --file "Procedural/ProceduralPatterns.json"
 
-# Compile interactive StudyLab APKG binary
-node skills/study-source-core/scripts/export_studylab_procedural_anki.js --questions "PracticeQuestions/PracticeQuestions.json" --patterns "Procedural/ProceduralPatterns.json" --output "StudyLab/Math_Procedural.apkg"
-
-# Deep validation of compiled procedural APKG
-node skills/study-source-core/scripts/validate_studylab_procedural_apkg.js --apkg "StudyLab/Math_Procedural.apkg" --manifest "StudyLab/Math_Procedural.manifest.json"
-
 # Full Level 1 through Level 7 verification
-node skills/study-source-core/scripts/validate_studylab_levels_1_7.js --chapter "Study Materials/Maths/Percentage"
+node skills/study-source-core/scripts/validate_studylab_levels_1_6.js --chapter "Study Materials/Maths/Percentage"
 ```
 
 ### Master Verification Harnesses

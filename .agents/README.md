@@ -61,10 +61,10 @@ STANDARD TRACK                    STUDYLAB TRACK
 | Notes | `Notes/<Chapter>_Notes.md` | Obsidian Markdown + YAML frontmatter |
 | Basic Flashcards | `Basic/<Chapter>_Basic.tsv` | 3-column TSV → Anki import |
 | Cloze Flashcards | `Cloze/<Chapter>_Cloze.tsv` | Cloze `{{c1::}}` TSV → Anki import |
-| Image Occlusion | `ImageOcclusion/<Chapter>_IO.json` | SVG bounding-box manifest |
-| MindMap | `MindMap/<Chapter>_MindMap.md` | Mermaid + JSON concept tree |
-| Slide Deck | `SlideDeck/<Chapter>_SlideDeck.md` | Marp presentation |
-| StudyLab APKG | `StudyLab/<Chapter>_StudyLab_Procedural.apkg` | Anki `.apkg` binary (Level 1–7 hints) |
+| Image Occlusion | `ImageOcclusion/<Chapter>_ImageOcclusion.json` | SVG bounding-box manifest |
+| MindMap | `MindMap/<Chapter>.mindmap.json` | Mermaid + JSON concept tree |
+| Slide Deck | `SlideDeck/<Chapter>_SlideDeckPrompt.md` | Marp presentation |
+| Question Bank | `Questions/<Chapter>_Questions.md` | Markdown Question Bank (4-option MCQs, 3-tier hints, DAGs) |
 
 ---
 
@@ -248,7 +248,7 @@ See [`DECISIONS.md`](./DECISIONS.md) for the full Architectural Decision Record 
 - **Runtime**: Node.js (ES Modules)
 - **Schema Validation**: AJV v8 (Draft-07 JSON Schema)
 - **APKG Compilation**: `jszip` + `sql.js` (SQLite in-process)
-- **MCP Server**: `@modelcontextprotocol/sdk` — exposes `export_anki_package`, `export_studylab_procedural_package`, `validate_artifact`, `resolve_subject_policy`
+- **MCP Server**: `@modelcontextprotocol/sdk` — exposes `export_anki_package`, `validate_artifact`, `resolve_subject_policy`, `ingest_source_to_evidence_pack`, `query_procedural_contract`
 - **AI Platform**: Google Antigravity (AGY) with Gemini models
 - **Presentation**: Marp (Markdown to slides)
 - **Vault**: Obsidian (PKM with Wikilinks)

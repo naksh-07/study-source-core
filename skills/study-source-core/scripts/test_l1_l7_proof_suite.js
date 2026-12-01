@@ -10,6 +10,7 @@
  */
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const assert = require('assert');
 const initSqlJs = require('sql.js');
@@ -29,7 +30,10 @@ const {
 const { getVaultRoot, resolveChapterDir } = require('./path_resolver');
 const VAULT_ROOT = getVaultRoot(__dirname);
 
-const PROOF_OUTPUT_PATH = path.resolve(VAULT_ROOT, 'artifacts_qa/final_core_audit/l1-l7-proof.json');
+const WRITE_AUDIT_DOC = process.argv.includes('--write-audit-doc');
+const PROOF_OUTPUT_PATH = WRITE_AUDIT_DOC
+    ? path.resolve(VAULT_ROOT, 'artifacts_qa/final_core_audit/l1-l7-proof.json')
+    : path.join(os.tmpdir(), 'studycore-l1-l7-proof.json');
 
 async function main() {
     console.log('================================================================================');
@@ -39,8 +43,8 @@ async function main() {
     const proofData = {
         audit_version: "2.1.0",
         timestamp: new Date().toISOString(),
-        engine_file: ".agents/skills/study-source-core/scripts/validate_studylab_levels_1_6.js",
-        cli_entry_point: ".agents/skills/study-source-core/scripts/validate_studylab_levels_1_7.js",
+        engine_file: "skills/study-source-core/scripts/validate_studylab_levels_1_6.js",
+        cli_entry_point: "skills/study-source-core/scripts/validate_studylab_levels_1_6.js",
         levels: [],
         production_packages_audit: [],
         l7_deep_fixtures: [],
@@ -48,8 +52,7 @@ async function main() {
         anti_cheat_audit: {
             scanned_files: [
                 "validate_studylab_levels_1_6.js",
-                "validate_studylab_levels_1_7.js",
-                "validate_studylab_procedural_apkg.js"
+                "archive/validate_studylab_procedural_apkg.js"
             ],
             hardcoded_pass_found: false,
             mocked_validators_found: false,

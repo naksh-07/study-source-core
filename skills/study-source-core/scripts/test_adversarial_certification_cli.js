@@ -8,15 +8,15 @@
 
 const assert = require('assert');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { execSync } = require('child_process');
 
-const { ensureAllTestFixtures } = require('./ensure_test_fixtures');
 const { getVaultRoot } = require('./path_resolver');
 const { certifyChapter } = require('./run_adversarial_certification');
 
-const SCRATCH_DIR = path.resolve(__dirname, 'scratch/cert_cli_test');
+const SCRATCH_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studycore-cert-cli-'));
 
 let totalTests = 0;
 let passedTests = 0;
@@ -45,10 +45,12 @@ async function main() {
         fs.mkdirSync(SCRATCH_DIR, { recursive: true });
     }
 
-    // Ensure fixtures are created
-    await ensureAllTestFixtures();
+    // Stage a temp copy of Study Materials/Math/LCM-HCF so tracked fixtures are never mutated
     const vaultRoot = getVaultRoot(__dirname);
-    const mathDir = path.join(vaultRoot, 'Study Materials/Math/LCM-HCF');
+    const srcMathDir = path.join(vaultRoot, 'Study Materials/Math/LCM-HCF');
+    assert(fs.existsSync(srcMathDir), `Fixture missing: ${srcMathDir}`);
+    const mathDir = path.join(SCRATCH_DIR, 'LCM-HCF');
+    fs.cpSync(srcMathDir, mathDir, { recursive: true });
 
     // Create valid .completion-evidence.json for LCM-HCF in mathDir
     const mathDeclApkg = path.join(mathDir, 'LCM-HCF_Anki.apkg');
@@ -87,28 +89,7 @@ async function main() {
         ]
     };
     const mathEvidencePath = path.join(mathDir, '.completion-evidence.json');
-    if (!fs.existsSync(mathEvidencePath)) {
-        fs.writeFileSync(mathEvidencePath, JSON.stringify(validEvidence, null, 2), 'utf8');
-    } else {
-        try {
-            const currentEv = JSON.parse(fs.readFileSync(mathEvidencePath, 'utf8'));
-            let modified = false;
-            currentEv.artifacts.forEach(a => {
-                if (fs.existsSync(a.target_path)) {
-                    const actualSize = fs.statSync(a.target_path).size;
-                    const actualHash = crypto.createHash('sha256').update(fs.readFileSync(a.target_path)).digest('hex');
-                    if (a.bytes !== actualSize || a.sha256 !== actualHash) {
-                        a.bytes = actualSize;
-                        a.sha256 = actualHash;
-                        modified = true;
-                    }
-                }
-            });
-            if (modified) {
-                fs.writeFileSync(mathEvidencePath, JSON.stringify(currentEv, null, 2), 'utf8');
-            }
-        } catch (_) {}
-    }
+    fs.writeFileSync(mathEvidencePath, JSON.stringify(validEvidence, null, 2), 'utf8');
 
     // ----------------------------------------------------
     // TEST 1: Programmatic Certification of Valid Chapter
@@ -180,6 +161,8 @@ async function main() {
     console.log(`  CERTIFICATION CLI SCORECARD: ${passedTests}/${totalTests} Passed (${failedTests} Failed)`);
     console.log('  Overall Verdict: 🟢 ALL CLI CERTIFICATION INVARIANTS UPHELD');
     console.log('================================================================================\n');
+
+    fs.rmSync(SCRATCH_DIR, { recursive: true, force: true });
 }
 
 if (require.main === module) {

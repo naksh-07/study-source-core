@@ -25,7 +25,7 @@ const JSZip = require('jszip');
 const Ajv = require('ajv');
 
 const { getVaultRoot, getCanonicalArtifactPaths, resolveChapterDir } = require('./path_resolver');
-const { getValidators } = require('./validate_studylab_procedural_apkg');
+const { getValidators } = require('./archive/validate_studylab_procedural_apkg');
 
 async function testFreshProfileSimulation() {
     console.log('====================================================');

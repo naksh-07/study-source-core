@@ -9,23 +9,17 @@
  */
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { exportChapterToAnki } = require('./export_anki');
-const { exportProceduralToAnki } = require('./export_studylab_procedural_anki');
-const { cleanTransients, safeUnlinkSync, safeRmdirSync } = require('./cleanup_transients');
-const { getVaultRoot } = require('./path_resolver');
+const { cleanTransients, safeUnlinkSync } = require('./cleanup_transients');
 
 async function runTrack6StressTest() {
     console.log(`\n================================================================================`);
     console.log(`STUDYSOURCECORE — WINDOWS FILE HANDLES & TRANSIENT LIFECYCLE (TRACK 6)`);
     console.log(`================================================================================\n`);
 
-    const vaultRoot = getVaultRoot(__dirname);
-    const testTempRoot = path.join(__dirname, 'scratch', 'track6_stress_temp');
-    if (fs.existsSync(testTempRoot)) {
-        fs.rmSync(testTempRoot, { recursive: true, force: true });
-    }
-    fs.mkdirSync(testTempRoot, { recursive: true });
+    const testTempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'studycore-track6-'));
 
     // Build dummy test chapter structure
     const sampleBasicTsv = `Front\tBack\tTags\nWhat is HCF of 12 and 18?\t6\tmath lcm-hcf\nWhat is LCM of 4 and 6?\t12\tmath lcm-hcf\n`;
@@ -134,8 +128,11 @@ async function runTrack6StressTest() {
         fs.rmSync(testTempRoot, { recursive: true, force: true });
     } catch (e) {}
 
-    // Generate markdown report
-    const reportPath = path.resolve(__dirname, '../../..', 'docs', 'audits', 'WINDOWS_TRANSIENT_LIFECYCLE_AUDIT.md');
+    // Generate markdown report (write to tracked docs/audits only when --write-audit-doc is passed)
+    const writeAuditDoc = process.argv.includes('--write-audit-doc');
+    const reportPath = writeAuditDoc
+        ? path.resolve(__dirname, '../../..', 'docs', 'audits', 'WINDOWS_TRANSIENT_LIFECYCLE_AUDIT.md')
+        : path.join(os.tmpdir(), 'WINDOWS_TRANSIENT_LIFECYCLE_AUDIT.md');
     const reportDir = path.dirname(reportPath);
     if (!fs.existsSync(reportDir)) fs.mkdirSync(reportDir, { recursive: true });
 

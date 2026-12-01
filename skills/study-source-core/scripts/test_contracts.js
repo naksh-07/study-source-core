@@ -58,8 +58,8 @@ const {
     formatQuestionGoverningMethod,
     formatQuestionTrapsAndChecks,
     formatQuestionMetadata
-} = require('./export_studylab_procedural_anki');
-const { validateProceduralApkgContent, validateProceduralApkg } = require('./validate_studylab_procedural_apkg');
+} = require('./archive/export_studylab_procedural_anki');
+const { validateProceduralApkgContent, validateProceduralApkg } = require('./archive/validate_studylab_procedural_apkg');
 const {
     validatePracticeQuestionsContent,
     validatePracticeQuestionsFile,
@@ -84,7 +84,7 @@ const {
 } = require('./artifact_provenance');
 const { cleanTransients } = require('./cleanup_transients');
 const { validateHtmlFieldSafety } = require('./validate_apkg');
-const { validateLatex, validateFormulaSyntax } = require('./latex_validator');
+const { validateLatex, validateLatexContent, validateFormulaSyntax } = require('./latex_validator');
 const { checkCrossArtifactIntegrity, checkProceduralConsistency, checkProceduralApkgConsistency } = require('./cross_artifact_checker');
 const { checkInvariants, extractInvariants } = require('./source_invariant_checker');
 const { evaluateArtifactRouting: evaluateMasterRouting, THRESHOLDS } = require('./routing_engine');
@@ -3493,6 +3493,35 @@ aliases:
         });
         assert.strictEqual(clozeNoActivation.basic, true, 'Expected basic routing to be true');
         assert.strictEqual(clozeNoActivation.cloze, false, 'Expected cloze routing to be false because candidate count is 0');
+    });
+
+    // ----------------------------------------------------
+    // 113. Source Invariant Checker sets isValid: false on failure
+    // ----------------------------------------------------
+    await runTest('113. Source Invariant Checker sets isValid: false alongside passed: false on failure', () => {
+        const invDir = path.join(SCRATCH_DIR, 'invariant_isvalid_test');
+        fs.mkdirSync(invDir, { recursive: true });
+        const srcPath = path.join(invDir, 'source.md');
+        const outPath = path.join(invDir, 'output.md');
+        fs.writeFileSync(srcPath, 'The boiling point of water is 100 degrees Celsius in 1995.', 'utf8');
+        fs.writeFileSync(outPath, 'The boiling point of water is 212 degrees Fahrenheit.', 'utf8');
+
+        const invResult = checkInvariants(srcPath, outPath, 'SOURCE_ONLY');
+        assert.strictEqual(invResult.passed, false, 'Expected passed=false when source invariant is missing/unsupported');
+        assert.strictEqual(invResult.isValid, false, 'Expected isValid=false alongside passed=false on failure');
+    });
+
+    // ----------------------------------------------------
+    // 114. LaTeX Validator ignores $ inside inline backticks
+    // ----------------------------------------------------
+    await runTest('114. LaTeX Validator ignores $ inside inline backticks like `$HOME`', () => {
+        const mdWithBackticks = [
+            '# Shell & Math Note',
+            'Use `$HOME` and ``cost $5`` in code spans, plus real inline math $E = mc^2$.'
+        ].join('\n');
+        const latexRes = validateLatexContent(mdWithBackticks, 'inline_backticks.md', { silent: true });
+        assert.strictEqual(latexRes.passed, true, `Expected inline backtick $ to be ignored, got issues: ${latexRes.issues.join('; ')}`);
+        assert.strictEqual(latexRes.inlineMathCount, 1, 'Expected exactly 1 real inline math block');
     });
 
     console.log(`\n====================================================`);
