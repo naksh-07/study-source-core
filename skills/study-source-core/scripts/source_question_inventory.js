@@ -302,11 +302,12 @@ function buildSourceQuestionInventory(rawInput, context = {}, options = {}) {
 }
 
 /**
- * Losslessly renders the Source Question Inventory into Evidence Pack Markdown Section 5.
+ * Losslessly renders the Source Question Inventory into Evidence Pack Markdown.
  */
-function renderInventoryToEvidenceMarkdown(inventory) {
+function renderInventoryToEvidenceMarkdown(inventory, options = {}) {
     const lines = [];
-    lines.push('## 5. Authentic Source Problems & PYQs');
+    const sectionHeading = (options && options.sectionHeading) || '## 5. Authentic Source Problems & PYQs';
+    lines.push(sectionHeading);
     lines.push('');
 
     const questions = Array.isArray(inventory.questions) ? inventory.questions : [];

@@ -177,6 +177,7 @@ function getCanonicalArtifactPaths(subject, chapter, customRoot = null) {
     const chapterDir = resolveChapterDir(subject, chapter, customRoot);
     const safeChap = normalizeName(chapter);
     const safeSubj = normalizeName(subject);
+    const chapterFileBase = fs.existsSync(chapterDir) ? path.basename(chapterDir) : safeChap;
 
     const buildManifestPath = path.join(chapterDir, '.build', 'artifact-manifest.json');
     const rootManifestPath = path.join(chapterDir, 'artifact-manifest.json');
@@ -199,13 +200,13 @@ function getCanonicalArtifactPaths(subject, chapter, customRoot = null) {
         },
         problemPatterns: { // legacy .md
             artifactType: 'problemPatterns',
-            path: path.join(chapterDir, 'Optional', `${safeChap}_ProblemPatterns.md`),
-            relPath: path.join('Optional', `${safeChap}_ProblemPatterns.md`)
+            path: path.join(chapterDir, 'Optional', `${chapterFileBase}_ProblemPatterns.md`),
+            relPath: path.join('Optional', `${chapterFileBase}_ProblemPatterns.md`)
         },
         proceduralManifest: { // side-effect output
             artifactType: 'proceduralManifest',
-            path: path.join(chapterDir, 'StudyLab', `${safeChap}_StudyLab_Procedural.manifest.json`),
-            relPath: path.join('StudyLab', `${safeChap}_StudyLab_Procedural.manifest.json`)
+            path: path.join(chapterDir, 'StudyLab', `${chapterFileBase}_StudyLab_Procedural.manifest.json`),
+            relPath: path.join('StudyLab', `${chapterFileBase}_StudyLab_Procedural.manifest.json`)
         }
     };
 
@@ -228,7 +229,7 @@ function getCanonicalArtifactPaths(subject, chapter, customRoot = null) {
         if (!def.artifactKey) continue;
         const artifactType = def.artifactKey;
         const outDir = def.output_dir ? path.join(chapterDir, def.output_dir) : chapterDir;
-        const fileName = def.file_pattern.replace('{chapter}', safeChap);
+        const fileName = def.file_pattern.replace('{chapter}', chapterFileBase);
         let outPath = path.join(outDir, fileName);
 
         // Fallback probing for existing studyLab files on disk with variant names

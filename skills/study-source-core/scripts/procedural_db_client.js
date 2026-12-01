@@ -133,7 +133,7 @@ function getContractByKeySync(key) {
 
     // Fallback to validated contract cache (fails closed if DB and JSON are both unavailable)
     const all = getAllContractsSync();
-    return all[key] || null;
+    return Object.hasOwn(all, key) ? all[key] : null;
 }
 
 /**

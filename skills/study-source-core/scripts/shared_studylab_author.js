@@ -162,42 +162,52 @@ function parseMarkdownEvidencePackText(text, defaultSubject = 'General', default
         } else if (currentItem && currentSection === 'PROBLEMS') {
             if (line.startsWith('- Source Question ID:')) {
                 currentItem._readingStatement = false;
+                currentItem._readingSteps = false;
                 currentItem._readingHints = false;
                 currentItem.source_question_id = line.substring(21).trim();
                 currentItem.source_id = currentItem.source_question_id;
             } else if (line.startsWith('- Question Number:')) {
                 currentItem._readingStatement = false;
+                currentItem._readingSteps = false;
                 currentItem._readingHints = false;
                 currentItem.question_number = line.substring(18).trim();
             } else if (line.startsWith('- Exam:')) {
                 currentItem._readingStatement = false;
+                currentItem._readingSteps = false;
                 currentItem._readingHints = false;
                 currentItem.exam = line.substring(7).trim();
             } else if (line.startsWith('- Pattern Ref:')) {
                 currentItem._readingStatement = false;
+                currentItem._readingSteps = false;
                 currentItem._readingHints = false;
                 currentItem.pattern_ref = line.substring(14).trim();
             } else if (line.startsWith('- Type:')) {
                 currentItem._readingStatement = false;
+                currentItem._readingSteps = false;
                 currentItem._readingHints = false;
                 currentItem.raw_type = line.substring(7).trim().toLowerCase();
             } else if (line.startsWith('- Statement:')) {
                 currentItem.statement = line.substring(12).trim();
                 currentItem._readingStatement = true;
+                currentItem._readingSteps = false;
                 currentItem._readingHints = false;
             } else if (line.startsWith('- Options:')) {
                 currentItem._readingStatement = false;
+                currentItem._readingSteps = false;
                 currentItem._readingHints = false;
             } else if (line.startsWith('- Correct Answer:')) {
                 currentItem._readingStatement = false;
+                currentItem._readingSteps = false;
                 currentItem._readingHints = false;
                 currentItem.correct_answer = line.substring(17).trim();
             } else if (line.startsWith('- Answer:')) {
                 currentItem._readingStatement = false;
+                currentItem._readingSteps = false;
                 currentItem._readingHints = false;
                 currentItem.correct_answer = line.substring(9).trim();
             } else if (line.startsWith('- Difficulty:')) {
                 currentItem._readingStatement = false;
+                currentItem._readingSteps = false;
                 currentItem._readingHints = false;
                 currentItem.difficulty = parseFloat(line.substring(13).trim()) || 2.0;
             } else if (line.startsWith('- Solution Steps:')) {
@@ -206,6 +216,7 @@ function parseMarkdownEvidencePackText(text, defaultSubject = 'General', default
                 currentItem._readingSteps = true;
             } else if (line.startsWith('- Prerequisites:')) {
                 currentItem._readingStatement = false;
+                currentItem._readingSteps = false;
                 currentItem._readingHints = false;
                 currentItem.prerequisites = line.substring(16).split(',').map(s => s.trim()).filter(Boolean);
             } else if (line.startsWith('- Hints:')) {
@@ -224,13 +235,14 @@ function parseMarkdownEvidencePackText(text, defaultSubject = 'General', default
                 currentItem.hints.tier3_setup = currentItem.hints.tier3_next_step;
             } else if (/^[\s-]*\([A-Za-z0-9]+\)\s*/.test(line)) {
                 currentItem._readingStatement = false;
+                currentItem._readingSteps = false;
                 currentItem._readingHints = false;
                 const optText = line.replace(/^[\s-]*\([A-Za-z0-9]+\)\s*/, '').trim();
                 currentItem.options.push(optText);
             } else if (currentItem._readingSteps && /^\d+\.\s*/.test(line)) {
                 currentItem.source_solution_steps.push(line.replace(/^\d+\.\s*/, '').trim());
-            } else if (currentItem._readingStatement && !line.startsWith('- ') && !line.startsWith('### ') && !line.startsWith('## ')) {
-                currentItem.statement += '\n' + lines[i];
+            } else if (currentItem._readingStatement && line !== '' && !/^---+$/.test(line) && !line.startsWith('- ') && !line.startsWith('### ') && !line.startsWith('## ')) {
+                currentItem.statement += (currentItem.statement ? '\n' : '') + lines[i];
             }
         } else if (currentSection === 'METADATA') {
             const cleanMeta = line.replace(/^-\s*/, '').replace(/\*\*/g, '').trim();
@@ -385,7 +397,9 @@ function authorDomainProceduralContent(evidenceInput, domainConfig, options = {}
         const qType = domainConfig.resolveQuestionType
             ? domainConfig.resolveQuestionType(rawQ)
             : (rawQ.raw_type === 'mcq' ? 'mcq' : 'numerical');
-        const answer = String(rawQ.correct_answer || '').trim();
+        const answer = (rawQ.correct_answer !== undefined && rawQ.correct_answer !== null)
+            ? String(rawQ.correct_answer).trim()
+            : '';
 
         const provenance = {
             origin: 'authentic_pyq',
@@ -542,7 +556,7 @@ async function executeDomainSpecialistTask(domainConfig, task, context = {}) {
     const policy = resolveSubjectPolicy(subject);
     const proceduralMode = context.procedural_mode || task.procedural_mode || policy.procedural_mode || 'markdown';
 
-    const canonicalPaths = getCanonicalArtifactPaths(subject, chapter);
+    const canonicalPaths = getCanonicalArtifactPaths(subject, chapter, context.customRoot || null);
     const targetPath = task.target_path
         || (canonicalPaths.proceduralQuestionBank && canonicalPaths.proceduralQuestionBank.path)
         || path.resolve(process.cwd(), `Study Materials/${subject}/${chapter}/Questions/${chapter}_Questions.md`);

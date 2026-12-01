@@ -530,6 +530,7 @@ async function executeTaskWorkflow(graph, taskExecutor, options = {}) {
                     });
                 } else {
                     initialStatus = 'PLANNED'; // Re-queue if artifact missing
+                    saved.status = 'PENDING';
                 }
             } else if (saved.status === 'SKIPPED') {
                 initialStatus = 'SKIPPED';

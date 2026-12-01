@@ -563,7 +563,10 @@ function ingestSourceToEvidencePack(sourceInput, options = {}) {
     }
 
     if (sourceInventory && sourceInventory.questions.length > 0) {
-        mdLines.push(renderInventoryToEvidenceMarkdown(sourceInventory));
+        const inventoryOptions = problemPatterns.length > 0
+            ? { sectionHeading: '## 6. Authentic Source Problems & PYQs' }
+            : undefined;
+        mdLines.push(renderInventoryToEvidenceMarkdown(sourceInventory, inventoryOptions));
     } else if (rawPracticeProblems.length > 0) {
         mdLines.push('## 6. Authentic Source Problems');
         for (const p of rawPracticeProblems) {
