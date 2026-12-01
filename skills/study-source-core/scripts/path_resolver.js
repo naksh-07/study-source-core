@@ -235,9 +235,12 @@ function getCanonicalArtifactPaths(subject, chapter, customRoot = null) {
         if (def.output_dir === 'StudyLab' && fs.existsSync(outDir)) {
             try {
                 const files = fs.readdirSync(outDir);
-                const suffix = fileName.substring(fileName.indexOf('_'));
-                const match = files.find(f => f.endsWith(suffix));
-                if (match) outPath = path.join(outDir, match);
+                const underscoreIdx = fileName.indexOf('_');
+                if (underscoreIdx >= 0) {
+                    const suffix = fileName.substring(underscoreIdx);
+                    const match = files.find(f => f.endsWith(suffix));
+                    if (match) outPath = path.join(outDir, match);
+                }
             } catch (e) {}
         }
 
@@ -255,6 +258,45 @@ function getCanonicalArtifactPaths(subject, chapter, customRoot = null) {
     return result;
 }
 
+/**
+ * Normalizes a filesystem path for reliable containment comparison across platforms.
+ */
+function normalizeForContainment(targetPath) {
+    let resolved = path.resolve(targetPath);
+    try {
+        if (fs.existsSync(resolved)) {
+            resolved = fs.realpathSync(resolved);
+        }
+    } catch (_) {}
+    return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+}
+
+/**
+ * Asserts that `targetPath` resolves strictly inside one of `allowedRoots`.
+ * Throws a fail-closed `[SECURITY_PATH_TRAVERSAL]` error otherwise.
+ */
+function assertPathWithinRoot(targetPath, allowedRoots) {
+    if (!targetPath || typeof targetPath !== 'string' || !targetPath.trim()) {
+        throw new Error('[SECURITY_PATH_TRAVERSAL] Target path must be a non-empty string');
+    }
+    const roots = Array.isArray(allowedRoots) ? allowedRoots : (allowedRoots ? [allowedRoots] : [getVaultRoot()]);
+    const validRoots = roots.filter(r => typeof r === 'string' && r.trim());
+    if (validRoots.length === 0) {
+        throw new Error('[SECURITY_PATH_TRAVERSAL] No valid allowed root directories configured');
+    }
+
+    const normTarget = normalizeForContainment(targetPath);
+    for (const root of validRoots) {
+        const normRoot = normalizeForContainment(root);
+        const rel = path.relative(normRoot, normTarget);
+        if (rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))) {
+            return path.resolve(targetPath);
+        }
+    }
+
+    throw new Error(`[SECURITY_PATH_TRAVERSAL] Path '${targetPath}' resolves outside allowed roots: [${validRoots.join(', ')}]`);
+}
+
 module.exports = {
     getVaultRoot,
     normalizeName,
@@ -263,5 +305,6 @@ module.exports = {
     getChapterVariants,
     resolveChapterDir,
     getCanonicalArtifactPaths,
+    assertPathWithinRoot,
     SUBJECT_ALIAS_MAP
 };

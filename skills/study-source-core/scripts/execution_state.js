@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const DEFAULT_STATE_PATH = path.resolve(__dirname, 'scratch/execution-state.json');
+const DEFAULT_STATE_PATH = path.resolve(__dirname, '../scratch/execution-state.json');
 const CURRENT_PIPELINE_VERSION = '1.0.0';
 const CURRENT_CHECKPOINT_VERSION = '1.0.0';
 

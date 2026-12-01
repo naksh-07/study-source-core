@@ -149,9 +149,11 @@ function buildExecutionTaskGraph(context = {}) {
 
     const tasks = [];
     const singleWriterMap = new Map(); // filepath -> task_id
+    const registry = getArtifactRegistry();
+    const registryKeys = Object.keys(registry);
 
     // Iterate through all candidate tracks
-    for (const [trackKey, taskDef] of Object.entries(getArtifactRegistry())) {
+    for (const [trackKey, taskDef] of Object.entries(registry)) {
         const isEligible = routing[trackKey] === true;
         const suppressionReason = routing.suppressions ? routing.suppressions[trackKey] || null : null;
 
@@ -185,8 +187,7 @@ function buildExecutionTaskGraph(context = {}) {
 
         // Filter active dependencies: only depend on tasks that are actually in the graph
         const activeDependencies = taskDef.dependencies.filter(depId => {
-            const registry = getArtifactRegistry();
-            const depTrack = Object.keys(registry).find(k => registry[k].task_id === depId);
+            const depTrack = registryKeys.find(k => registry[k].task_id === depId);
             return depTrack && routing[depTrack] === true;
         });
 
@@ -592,6 +593,7 @@ async function executeTaskWorkflow(graph, taskExecutor, options = {}) {
             start_time: Date.now()
         };
 
+        try {
         // Enforce Parent Self-Execution Ban before dispatch
         assertNoParentSelfExecution(task, task.writer_agent);
         traces.ownershipTrace.push({
@@ -605,7 +607,8 @@ async function executeTaskWorkflow(graph, taskExecutor, options = {}) {
         // Context Planning Layer
         let contextPlan = null;
         try {
-            let evidenceSource = (graph.context && graph.context.evidencePack) || task.evidencePack;
+            const explicitEvidence = (graph.context && graph.context.evidencePack) || task.evidencePack;
+            let evidenceSource = explicitEvidence;
             if (!evidenceSource && graph.context && graph.context.customRoot) {
                 const candidateDirect = path.join(graph.context.customRoot, 'evidence-pack.md');
                 const candidateScratch = path.join(graph.context.customRoot, 'scratch', 'evidence-pack.md');
@@ -618,35 +621,41 @@ async function executeTaskWorkflow(graph, taskExecutor, options = {}) {
             if (!evidenceSource && task.inputs && task.inputs[0] && fs.existsSync(task.inputs[0])) {
                 evidenceSource = task.inputs[0];
             }
-            if (!evidenceSource) {
+            if (!evidenceSource && fs.existsSync('scratch/evidence-pack.md')) {
                 evidenceSource = 'scratch/evidence-pack.md';
             }
-            const evidenceHash = (graph.context && graph.context.evidenceHash) || task.evidenceHash || graph.evidenceHash;
-            contextPlan = planContextSlice({
-                subject: graph.subject,
-                chapter: graph.chapter,
-                artifactKey: task.artifactKey || task.track_key,
-                specialist: task.owner_agent,
-                evidencePack: evidenceSource,
-                evidenceHash: evidenceHash,
-                strategy: 'TASK_SCOPED',
-                compatibilityMode: graph.compatibilityMode === true
-            });
-            task.contextSlice = contextPlan.context_slice_content;
-            task.contextPlan = contextPlan;
-            traces.contextPlans = traces.contextPlans || [];
-            traces.contextPlans.push({
-                task_id: task.task_id,
-                strategy: contextPlan.context_strategy,
-                budget_tier: contextPlan.estimated_context_size.budget_tier,
-                estimated_tokens: contextPlan.estimated_context_size.estimated_tokens,
-                reduction_ratio: contextPlan.estimated_context_size.reduction_ratio,
-                slice_hash: contextPlan.slice_hash
-            });
+            if (!evidenceSource && graph.compatibilityMode !== true) {
+                evidenceSource = 'scratch/evidence-pack.md';
+            }
+            if (evidenceSource) {
+                const evidenceHash = (graph.context && graph.context.evidenceHash) || task.evidenceHash || graph.evidenceHash;
+                contextPlan = planContextSlice({
+                    subject: graph.subject,
+                    chapter: graph.chapter,
+                    artifactKey: task.artifactKey || task.track_key,
+                    specialist: task.owner_agent,
+                    evidencePack: evidenceSource,
+                    evidenceHash: evidenceHash,
+                    strategy: 'TASK_SCOPED',
+                    compatibilityMode: graph.compatibilityMode === true
+                });
+                task.contextSlice = contextPlan.context_slice_content;
+                task.contextPlan = contextPlan;
+                traces.contextPlans = traces.contextPlans || [];
+                traces.contextPlans.push({
+                    task_id: task.task_id,
+                    strategy: contextPlan.context_strategy,
+                    budget_tier: contextPlan.estimated_context_size.budget_tier,
+                    estimated_tokens: contextPlan.estimated_context_size.estimated_tokens,
+                    reduction_ratio: contextPlan.estimated_context_size.reduction_ratio,
+                    slice_hash: contextPlan.slice_hash
+                });
+            }
         } catch (planErr) {
             if (planErr.message && planErr.message.includes('CONTEXT_PROVENANCE_FAILURE')) {
                 throw planErr; // Fail closed on provenance corruption!
             }
+            console.warn(`[orchestration_engine] Context planning skipped for '${task.task_id}': ${planErr.message}`);
         }
 
         // Policy-Driven Model Routing Layer
@@ -915,14 +924,31 @@ async function executeTaskWorkflow(graph, taskExecutor, options = {}) {
                 }
             }
         }
-
-        traces.taskTimestamps[task.task_id].end_time = Date.now();
-        traces.taskTimestamps[task.task_id].duration_ms = traces.taskTimestamps[task.task_id].end_time - traces.taskTimestamps[task.task_id].start_time;
+        } catch (fatalTaskErr) {
+            if (taskStatusMap.get(task.task_id) !== 'FAILED') {
+                taskStatusMap.set(task.task_id, 'FAILED');
+                try {
+                    checkpointTaskFail(executionState, task.task_id, fatalTaskErr);
+                } catch (_) {}
+                failedCount++;
+                traces.completionEvidence.push({
+                    task_id: task.task_id,
+                    target_path: task.target_path,
+                    status: 'FAILED',
+                    errors: [fatalTaskErr.message || String(fatalTaskErr)]
+                });
+            }
+            console.error(`[orchestration_engine] Task '${task.task_id}' failed: ${fatalTaskErr.message}`);
+        } finally {
+            traces.taskTimestamps[task.task_id].end_time = Date.now();
+            traces.taskTimestamps[task.task_id].duration_ms = traces.taskTimestamps[task.task_id].end_time - traces.taskTimestamps[task.task_id].start_time;
+        }
     }
 
     // =========================================================================
     // BOUNDED CONCURRENCY POOL SCHEDULER LOOP (MAX_CONCURRENT <= 4)
     // =========================================================================
+    try {
     while (pendingTasks.length > 0 || runningTasks.size > 0) {
         // 1. Check for tasks blocked by failed dependencies
         const tasksToBlock = [];
@@ -977,9 +1003,17 @@ async function executeTaskWorkflow(graph, taskExecutor, options = {}) {
             }
 
             // Launch worker promise
-            const promise = executeSingleTask(taskToRun).finally(() => {
-                runningTasks.delete(taskToRun.task_id);
-            });
+            const promise = executeSingleTask(taskToRun)
+                .catch(err => {
+                    schedulerError = schedulerError || err;
+                    if (taskStatusMap.get(taskToRun.task_id) !== 'FAILED') {
+                        taskStatusMap.set(taskToRun.task_id, 'FAILED');
+                        failedCount++;
+                    }
+                })
+                .finally(() => {
+                    runningTasks.delete(taskToRun.task_id);
+                });
 
             runningTasks.set(taskToRun.task_id, promise);
             peakObservedConcurrency = Math.max(peakObservedConcurrency, runningTasks.size);
@@ -1003,6 +1037,11 @@ async function executeTaskWorkflow(graph, taskExecutor, options = {}) {
             }
             pendingTasks = [];
             break;
+        }
+    }
+    } finally {
+        if (runningTasks.size > 0) {
+            await Promise.allSettled(runningTasks.values());
         }
     }
 
@@ -1056,11 +1095,18 @@ async function executeTaskWorkflow(graph, taskExecutor, options = {}) {
     };
 
     let evidenceTargetDir = null;
-    if (graph.context && graph.context.customRoot) {
-        evidenceTargetDir = graph.context.customRoot;
-    } else if (graph.context && graph.context.chapterDir) {
+    if (graph.context && graph.context.chapterDir) {
         evidenceTargetDir = graph.context.chapterDir;
-    } else if (storageDir) {
+    } else if (graph.subject && graph.chapter) {
+        try {
+            const effectiveCustomRoot = (graph.context && graph.context.customRoot) || null;
+            const resolvedChapter = resolveChapterDir(graph.subject, graph.chapter, effectiveCustomRoot);
+            if (fs.existsSync(resolvedChapter)) {
+                evidenceTargetDir = resolvedChapter;
+            }
+        } catch (e) {}
+    }
+    if (!evidenceTargetDir && storageDir) {
         evidenceTargetDir = storageDir;
     }
 

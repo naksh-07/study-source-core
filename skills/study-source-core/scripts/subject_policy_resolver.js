@@ -12,21 +12,27 @@ try {
 const VALID_SUBJECTS = manifest && manifest.subjects ? Object.keys(manifest.subjects) : [];
 
 function getCanonicalSubject(subjectName) {
-    if (VALID_SUBJECTS.includes(subjectName)) return subjectName;
+    if (!subjectName || typeof subjectName !== 'string') return subjectName;
+    const trimmed = subjectName.trim();
+    if (VALID_SUBJECTS.includes(trimmed)) return trimmed;
+    const lower = trimmed.toLowerCase();
+    for (const canonical of VALID_SUBJECTS) {
+        if (canonical.toLowerCase() === lower) return canonical;
+    }
     if (manifest && manifest.subjects) {
         for (const [canonical, data] of Object.entries(manifest.subjects)) {
-            if (data.aliases && data.aliases.includes(subjectName)) {
+            if (Array.isArray(data.aliases) && data.aliases.some(a => String(a).toLowerCase() === lower)) {
                 return canonical;
             }
         }
     }
-    return subjectName;
+    return trimmed;
 }
 
 const { getArtifactRegistry } = require('./artifact_registry');
 const POLICY_SCHEMA_KEYS = Object.keys(getArtifactRegistry());
 
-function resolveSubjectPolicy(subject) {
+function resolveSubjectPolicy(subject, overrides = {}) {
     if (!subject || typeof subject !== 'string') {
         throw new Error('MISSING_SUBJECT: Subject must be provided as a string.');
     }
@@ -128,8 +134,16 @@ function resolveSubjectPolicy(subject) {
     result.procedural_apkg = result.proceduralApkg;
     result.procedural_question_bank = result.proceduralQuestionBank;
 
-    // Validate language_policy if specified, default to 'hinglish' (Hindi-first with technical English in parentheses)
-    const rawLang = normalizedPolicy.language_policy || normalizedPolicy.languagePolicy || normalizedPolicy.language;
+    // Validate language_policy if specified (overrides take precedence), default to 'hinglish'
+    const safeOverrides = (overrides && typeof overrides === 'object') ? overrides : {};
+    const overrideLang = safeOverrides.language_policy !== undefined
+        ? safeOverrides.language_policy
+        : (safeOverrides.languagePolicy !== undefined ? safeOverrides.languagePolicy : safeOverrides.language);
+    const rawLang = overrideLang !== undefined
+        ? overrideLang
+        : (normalizedPolicy.language_policy !== undefined
+            ? normalizedPolicy.language_policy
+            : (normalizedPolicy.languagePolicy !== undefined ? normalizedPolicy.languagePolicy : normalizedPolicy.language));
     const langPolicy = rawLang !== undefined ? String(rawLang).toLowerCase() : 'hinglish';
     if (!VALID_LANGUAGE_POLICIES.has(langPolicy)) {
         throw new Error(`INVALID_POLICY_SCHEMA: Invalid language_policy '${rawLang}' in policy for '${subject}'. Expected one of: ${Array.from(VALID_LANGUAGE_POLICIES).join(', ')}`);
@@ -148,6 +162,7 @@ function resolveSubjectPolicy(subject) {
 
 module.exports = {
     resolveSubjectPolicy,
+    getCanonicalSubject,
     VALID_SUBJECTS,
     POLICY_SCHEMA_KEYS
 };

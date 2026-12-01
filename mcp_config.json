@@ -3,7 +3,7 @@
     "study-source-core": {
       "command": "node",
       "args": [
-        "C:\\Users\\Suraj\\Documents\\Antigravity\\Studycore\\skills\\study-source-core\\scripts\\mcp_server.js"
+        "skills/study-source-core/scripts/mcp_server.js"
       ]
     }
   }

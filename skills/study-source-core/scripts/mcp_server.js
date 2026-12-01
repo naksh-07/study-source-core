@@ -7,19 +7,20 @@
  */
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { McpServer } = require('@modelcontextprotocol/sdk/server/mcp.js');
 const { StdioServerTransport } = require('@modelcontextprotocol/sdk/server/stdio.js');
 const { z } = require('zod');
 
 // Existing business logic imports
+const { getVaultRoot, assertPathWithinRoot } = require('./path_resolver');
 const { exportChapterToAnki } = require('./export_anki');
-const { exportStudyLabProceduralAnki } = require('./export_studylab_procedural_anki');
 const { validateTsvContent } = require('./validate_tsv');
 const { validateApkgContent } = require('./validate_apkg');
 const { validateProceduralContent } = require('./validate_studylab_procedural');
 const { validatePracticeQuestionsContent } = require('./validate_studylab_practice_questions');
-const { validateStudyLabLevels1to7 } = require('./validate_studylab_levels_1_7');
+const { validateStudyLabLevels1to7 } = require('./validate_studylab_levels_1_6');
 const { validateQuestionBankMarkdown } = require('./validate_studylab_question_bank');
 const { validateImageOcclusionContent } = require('./validate_image_occlusion');
 const { auditNoteContract } = require('./note_contract_audit');
@@ -31,6 +32,14 @@ const { validateYamlFrontmatter } = require('./yaml_validator');
 const { resolveSubjectPolicy } = require('./subject_policy_resolver');
 const { getContractByKeySync, getAllContractsSync } = require('./procedural_db_client');
 const { ingestSourceToEvidencePack, persistEvidencePack } = require('./evidence_ingestion_engine');
+
+function getAllowedMcpRoots() {
+    const roots = [getVaultRoot(__dirname), path.resolve(__dirname, '..'), os.tmpdir()];
+    if (process.env.STUDYCORE_VAULT_ROOT) {
+        roots.push(path.resolve(process.env.STUDYCORE_VAULT_ROOT));
+    }
+    return Array.from(new Set(roots.map(r => path.resolve(r))));
+}
 
 // Initialize MCP Server
 const server = new McpServer({
@@ -48,13 +57,14 @@ server.tool(
     },
     async ({ chapterDir, cleanIntermediates = true }) => {
         try {
-            if (!fs.existsSync(chapterDir)) {
+            const resolvedChapterDir = assertPathWithinRoot(chapterDir, getAllowedMcpRoots());
+            if (!fs.existsSync(resolvedChapterDir)) {
                 return {
                     isError: true,
-                    content: [{ type: "text", text: `[Error] Chapter directory does not exist: ${chapterDir}` }]
+                    content: [{ type: "text", text: `[Error] Chapter directory does not exist: ${resolvedChapterDir}` }]
                 };
             }
-            const result = await exportChapterToAnki(path.resolve(chapterDir), { cleanIntermediates });
+            const result = await exportChapterToAnki(resolvedChapterDir, { cleanIntermediates });
             return {
                 content: [{ type: "text", text: JSON.stringify(result, null, 2) }]
             };
@@ -67,41 +77,7 @@ server.tool(
     }
 );
 
-// Tool 2: Compile StudyLab Procedural Package
-server.tool(
-    "export_studylab_procedural_package",
-    "Compiles STEM StudyLab practice questions and problem patterns into a dedicated standalone procedural .apkg package.",
-    {
-        targetPath: z.string().describe("Absolute path to the chapter directory or PracticeQuestions.json file."),
-        problemPatternsPath: z.string().optional().describe("Optional path to ProblemPatterns.json if not in canonical location."),
-        outputDir: z.string().optional().describe("Optional output directory for the generated .apkg package.")
-    },
-    async ({ targetPath, problemPatternsPath, outputDir }) => {
-        try {
-            if (!fs.existsSync(targetPath)) {
-                return {
-                    isError: true,
-                    content: [{ type: "text", text: `[Error] Target path does not exist: ${targetPath}` }]
-                };
-            }
-            const options = {};
-            if (problemPatternsPath) options.problemPatternsPath = path.resolve(problemPatternsPath);
-            if (outputDir) options.outputDir = path.resolve(outputDir);
-
-            const result = await exportStudyLabProceduralAnki(path.resolve(targetPath), options);
-            return {
-                content: [{ type: "text", text: JSON.stringify(result, null, 2) }]
-            };
-        } catch (err) {
-            return {
-                isError: true,
-                content: [{ type: "text", text: `[Procedural Export Error] ${err.message}` }]
-            };
-        }
-    }
-);
-
-// Tool 3: Validate Study Artifact
+// Tool 2: Validate Study Artifact
 server.tool(
     "validate_artifact",
     "Validates a study artifact against strict pedagogical contracts (TSV structure, StudyLab JSONs, Question Bank 17-dimension Markdown, Image Occlusion JSON, Note Contract, LaTeX math, Mermaid diagrams, or APKG integrity).",
@@ -126,7 +102,7 @@ server.tool(
     },
     async ({ artifactPath, artifactType }) => {
         try {
-            const resolvedPath = path.resolve(artifactPath);
+            const resolvedPath = assertPathWithinRoot(artifactPath, getAllowedMcpRoots());
             if (!fs.existsSync(resolvedPath)) {
                 return {
                     isError: true,
@@ -250,7 +226,8 @@ server.tool(
     },
     async ({ sourcePath, subject, chapter, pageStart, pageEnd, scratchDir }) => {
         try {
-            const resolvedSource = path.resolve(sourcePath);
+            const allowedRoots = getAllowedMcpRoots();
+            const resolvedSource = assertPathWithinRoot(sourcePath, allowedRoots);
             if (!fs.existsSync(resolvedSource)) {
                 return {
                     isError: true,
@@ -263,7 +240,7 @@ server.tool(
                 page_start: pageStart,
                 page_end: pageEnd
             });
-            const targetScratch = scratchDir ? path.resolve(scratchDir) : path.join(__dirname, '..', 'scratch');
+            const targetScratch = scratchDir ? assertPathWithinRoot(scratchDir, allowedRoots) : path.join(__dirname, '..', 'scratch');
             const persisted = persistEvidencePack(pack, targetScratch);
             return {
                 content: [{

@@ -18,15 +18,14 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const crypto = require('crypto');
-const { getVaultRoot, normalizeName } = require('./path_resolver');
+const { getVaultRoot, normalizeName, resolveChapterDir } = require('./path_resolver');
 const { loadManifest } = require('./artifact_provenance');
 const { resolveSubjectPolicy } = require('./subject_policy_resolver');
 const { ingestSourceToEvidencePack, persistEvidencePack } = require('./evidence_ingestion_engine');
 const { exportChapterToAnki } = require('./export_anki');
-const { exportStudyLabProceduralAnki } = require('./export_studylab_procedural_anki');
 const { validateTsvContent } = require('./validate_tsv');
 const { validateApkgContent } = require('./validate_apkg');
-const { validateStudyLabLevels1to7 } = require('./validate_studylab_levels_1_7');
+const { validateStudyLabLevels1to7 } = require('./validate_studylab_levels_1_6');
 const { validatePracticeQuestionsContent } = require('./validate_studylab_practice_questions');
 const { validateQuestionBankMarkdown } = require('./validate_studylab_question_bank');
 const { validateImageOcclusionContent } = require('./validate_image_occlusion');
@@ -180,7 +179,7 @@ function cmdIngest(positional, flags) {
     }
 
     const vaultRoot = getVaultRoot();
-    const chapterDir = path.join(vaultRoot, 'Study Materials', subject, chapter);
+    const chapterDir = resolveChapterDir(subject, chapter, vaultRoot);
     const defaultOutputDir = path.join(chapterDir, '.build');
     const outputDir = flags.output ? path.resolve(flags.output) : defaultOutputDir;
 
@@ -238,20 +237,18 @@ async function cmdPackage(positional, flags) {
     }
 
     const vaultRoot = getVaultRoot();
-    const chapterDir = path.join(vaultRoot, 'Study Materials', subject, chapter);
+    const chapterDir = resolveChapterDir(subject, chapter, vaultRoot);
     const cleanIntermediates = Boolean(flags.clean);
+
+    if (flags.studylab) {
+        throw new Error('[ADR-24/ADR-25_DEPRECATED] StudyLab Procedural APKG export (--studylab) is archived and retired from production. Canonical Markdown Question Banks (Questions.md) are the active practice deliverable.');
+    }
 
     console.log(`📦 Packaging Declarative Anki Deck for ${subject}::${chapter}...`);
     await exportChapterToAnki(chapterDir, { cleanIntermediates });
 
-    if (flags.studylab) {
-        console.log(`ℹ️  [PRODUCTION_NOTICE] Procedural APKG generation is temporarily suspended in production in favor of canonical Markdown Question Banks ('Questions.md'). Packaging on-demand...`);
-        console.log(`📦 Packaging StudyLab Procedural Anki Deck for ${subject}::${chapter}...`);
-        await exportStudyLabProceduralAnki(chapterDir, { cleanIntermediates });
-    }
-
     console.log(`✅ Packaging complete for ${subject}::${chapter}.`);
-    return { status: 'SUCCESS', subject, chapter, studylab: Boolean(flags.studylab) };
+    return { status: 'SUCCESS', subject, chapter, studylab: false };
 }
 
 async function verifyChapterInternal(subject, chapter, flags = {}) {
@@ -263,12 +260,12 @@ async function verifyChapterInternal(subject, chapter, flags = {}) {
     }
 
     const vaultRoot = getVaultRoot();
-    const chapterDir = path.join(vaultRoot, 'Study Materials', subject, chapter);
+    const chapterDir = resolveChapterDir(subject, chapter, vaultRoot);
     if (!fs.existsSync(chapterDir)) {
         throw new Error(`Chapter directory not found: ${chapterDir}`);
     }
 
-    const norm = normalizeName(chapter);
+    const norm = normalizeName(path.basename(chapterDir));
     const checks = [
         {
             name: 'Notes Contract',
@@ -387,7 +384,7 @@ async function verifyChapterInternal(subject, chapter, flags = {}) {
             const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
             return {
                 task_id: `task-${r.check.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
-                target_path: path.resolve(r.file),
+                target_path: path.relative(chapterDir, r.file).replace(/\\/g, '/'),
                 bytes: stat.size,
                 sha256,
                 physical_status: 'VERIFIED_ON_DISK'
@@ -400,7 +397,7 @@ async function verifyChapterInternal(subject, chapter, flags = {}) {
             const buf = fs.readFileSync(graphFile);
             artifactsList.push({
                 task_id: 'task-graph',
-                target_path: path.resolve(graphFile),
+                target_path: path.relative(chapterDir, graphFile).replace(/\\/g, '/'),
                 bytes: stat.size,
                 sha256: crypto.createHash('sha256').update(buf).digest('hex'),
                 physical_status: 'VERIFIED_ON_DISK'
@@ -412,7 +409,7 @@ async function verifyChapterInternal(subject, chapter, flags = {}) {
             const buf = fs.readFileSync(qaFile);
             artifactsList.push({
                 task_id: 'task-qa',
-                target_path: path.resolve(qaFile),
+                target_path: path.relative(chapterDir, qaFile).replace(/\\/g, '/'),
                 bytes: stat.size,
                 sha256: crypto.createHash('sha256').update(buf).digest('hex'),
                 physical_status: 'VERIFIED_ON_DISK'
@@ -758,8 +755,8 @@ function cmdDispatch(positional, flags) {
     }
 
     const vaultRoot = getVaultRoot(process.cwd());
-    const norm = normalizeName(chapter);
-    const chapterDir = path.join(vaultRoot, 'Study Materials', subject, chapter);
+    const chapterDir = resolveChapterDir(subject, chapter, vaultRoot);
+    const norm = normalizeName(fs.existsSync(chapterDir) ? path.basename(chapterDir) : chapter);
 
     // Locate Evidence Pack
     let evidencePath = flags.evidence ? path.resolve(flags.evidence) : null;
@@ -786,7 +783,7 @@ function cmdDispatch(positional, flags) {
     }
 
     // Inspect existing deliverables for Wave 3 gating (word count & candidate targets)
-    const noteFile = path.join(chapterDir, 'Notes', `${chapter}_Notes.md`);
+    const noteFile = path.join(chapterDir, 'Notes', `${norm}_Notes.md`);
     let noteWordCount = 0;
     if (fs.existsSync(noteFile)) {
         const noteContent = fs.readFileSync(noteFile, 'utf8');
@@ -844,16 +841,16 @@ function cmdDispatch(positional, flags) {
             if (!registeredSubagents.has(task.owner_agent)) {
                 registeredSubagents.add(task.owner_agent);
                 defineSubagentPayloads.push(buildAntigravityRegistrationPayload(agentDef));
-
-                const workerState = hostAdapter.bindWorkerToTask({
-                    logicalTaskId: task.task_id,
-                    ownerAgent: task.owner_agent,
-                    writerAgent: task.writer_agent,
-                    waveId: task.wave
-                });
-                const spec = hostAdapter.buildSubagentInvocationSpec(workerState, task);
-                invokeSubagentSpecs.push(spec.subagentSpec);
             }
+
+            const workerState = hostAdapter.bindWorkerToTask({
+                logicalTaskId: task.task_id,
+                ownerAgent: task.owner_agent,
+                writerAgent: task.writer_agent,
+                waveId: task.wave
+            });
+            const spec = hostAdapter.buildSubagentInvocationSpec(workerState, task);
+            invokeSubagentSpecs.push(spec.subagentSpec);
         }
     }
 

@@ -37,7 +37,8 @@ function parseEvidenceSections(markdownText) {
 
     const sectionMatchMap = [
         { key: 'METADATA', pattern: /^##\s*\d*\.?\s*Chapter Metadata/i },
-        { key: 'CONCEPTS', pattern: /^##\s*\d*\.?\s*Core Concepts/i },
+        { key: 'CHUNKS', pattern: /^##\s*\d*\.?\s*Granular Source Chunks/i },
+        { key: 'CONCEPTS', pattern: /^##\s*\d*\.?\s*(?:Core|Extracted)\s+Concepts/i },
         { key: 'FORMULAS', pattern: /^##\s*\d*\.?\s*(Master|Mathematical)?\s*(Formulas|Principles)/i },
         { key: 'PATTERNS', pattern: /^##\s*\d*\.?\s*Problem Pattern/i },
         { key: 'PROBLEMS', pattern: /^##\s*\d*\.?\s*Authentic Source Problems/i },
@@ -260,6 +261,16 @@ function planContextSlice(params) {
             sourceDocument = params.evidencePack;
             evidenceText = fs.readFileSync(params.evidencePack, 'utf8');
         } else {
+            const trimmed = params.evidencePack.trim();
+            const isPathLike = !trimmed.includes('\n') && !trimmed.includes('\r') && (
+                trimmed.endsWith('.md') ||
+                trimmed.endsWith('.json') ||
+                trimmed.includes('/') ||
+                trimmed.includes('\\')
+            );
+            if (isPathLike) {
+                throw new Error(`[CONTEXT_PROVENANCE_FAILURE] Evidence pack file not found: '${params.evidencePack}'`);
+            }
             evidenceText = params.evidencePack;
         }
     } else if (params.evidencePack && typeof params.evidencePack === 'object') {

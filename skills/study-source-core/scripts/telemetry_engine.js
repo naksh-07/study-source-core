@@ -21,9 +21,10 @@ const path = require('path');
 const crypto = require('crypto');
 const { performance } = require('perf_hooks');
 
-const DEFAULT_TELEMETRY_DIR = path.resolve(__dirname, 'scratch/telemetry');
+const DEFAULT_TELEMETRY_DIR = path.resolve(__dirname, '../scratch/telemetry');
 const DEFAULT_LOG_PATH = path.join(DEFAULT_TELEMETRY_DIR, 'studycore_events.jsonl');
 const DEFAULT_DB_PATH = path.join(DEFAULT_TELEMETRY_DIR, 'studycore_telemetry.db');
+const MAX_TELEMETRY_JSONL_BYTES = 5 * 1024 * 1024; // 5 MB rotation cap
 
 let sqliteDbInstance = null;
 let sqliteAvailable = false;
@@ -247,6 +248,15 @@ class TelemetrySpan {
     _recordEvent(eventType, extra = {}) {
         try {
             ensureTelemetryDir(path.dirname(this._logPath));
+            try {
+                if (fs.existsSync(this._logPath) && fs.statSync(this._logPath).size >= MAX_TELEMETRY_JSONL_BYTES) {
+                    const rotatedPath = `${this._logPath}.1`;
+                    if (fs.existsSync(rotatedPath)) fs.unlinkSync(rotatedPath);
+                    fs.renameSync(this._logPath, rotatedPath);
+                }
+            } catch (rotErr) {
+                try { fs.truncateSync(this._logPath, 0); } catch (_) {}
+            }
             const record = {
                 timestamp: new Date().toISOString(),
                 event_type: eventType,

@@ -34,8 +34,9 @@ const TRANSIENT_FILE_PATTERNS = [
     /^evidence-pack.*\.md$/i,
     /^chunk-.*\.md$/i,
     /^rejected-.*\.json$/i,
-    /^.*\.tmp$/i,
-    /^temp-.*$/i
+    /^.*\.tmp(\..*)?$/i,
+    /^temp-.*$/i,
+    /^\.temp_col_.*\.anki2$/i
 ];
 
 /**
@@ -180,7 +181,7 @@ function cleanTransients(options = {}) {
     try {
         const rootEntries = fs.readdirSync(targetDir, { withFileTypes: true });
         for (const entry of rootEntries) {
-            if (entry.isFile() && entry.name.endsWith('.tmp')) {
+            if (entry.isFile() && (/\.tmp(\..*)?$/i.test(entry.name) || /^\.temp_col_.*\.anki2$/i.test(entry.name))) {
                 const absFile = path.join(targetDir, entry.name);
                 if (!dryRun) {
                     safeUnlinkSync(absFile);

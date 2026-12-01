@@ -541,7 +541,7 @@ function ingestSourceToEvidencePack(sourceInput, options = {}) {
     }
 
     if (problemPatterns.length > 0) {
-        mdLines.push('## 4. Problem Pattern Archetypes');
+        mdLines.push('## 5. Problem Pattern Archetypes');
         for (const p of problemPatterns) {
             mdLines.push(`### Pattern: ${p.title || p.pattern_id} (${p.pattern_id})`);
             if (p.family_id) mdLines.push(`- Family ID: ${p.family_id}`);
@@ -565,7 +565,7 @@ function ingestSourceToEvidencePack(sourceInput, options = {}) {
     if (sourceInventory && sourceInventory.questions.length > 0) {
         mdLines.push(renderInventoryToEvidenceMarkdown(sourceInventory));
     } else if (rawPracticeProblems.length > 0) {
-        mdLines.push('## 5. Authentic Source Problems');
+        mdLines.push('## 6. Authentic Source Problems');
         for (const p of rawPracticeProblems) {
             mdLines.push(`### Problem: ${p.id || 'Item'}`);
             mdLines.push(`- Statement: ${p.question_text || p.statement || p.stem || p.question || p.prompt || ''}`);
