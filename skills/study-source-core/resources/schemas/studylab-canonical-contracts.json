@@ -1,1 +1,6 @@
-{"version": "1.0.0", "contracts": []}
+{
+  "$comment": "DEPRECATED_JSON_MONOLITH: Canonical 533 procedural contracts reside in resources/procedural.db (SQLite). Query via scripts/procedural_db_client.js.",
+  "version": "1.0.0",
+  "storage": "skills/study-source-core/resources/procedural.db",
+  "contracts": []
+}

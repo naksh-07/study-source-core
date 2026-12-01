@@ -1,27 +1,18 @@
 /**
  * Physics Specialist Authoring Engine (`author_physics_studylab.js`)
  * 
- * Implements the domain-specific procedural authoring logic for `physics-numerical-apkg-author`.
- * Ingests raw source evidence (evidence pack / source fixture), extracts problem patterns
- * and authentic practice questions, authors 17-dimension canonical procedural content,
- * enforces non-leaking 3-tier progressive hints, and renders/compiles deliverables
- * based on runtime procedural mode ('markdown', 'apkg', 'both', 'none').
+ * Domain configuration and thin wrapper around `shared_studylab_author.js`
+ * for `physics-numerical-apkg-author`.
  */
 
-const fs = require('fs');
-const path = require('path');
-const crypto = require('crypto');
+'use strict';
 
-const { renderQuestionBankToMarkdown, compileCanonicalQuestionBank } = require('./render_studylab_question_bank');
-const { validateQuestionBank, validateQuestionBankContent, validateQuestionBankMarkdown, hintLeaksAnswer } = require('./validate_studylab_question_bank');
-const { exportStudyLabProceduralAnki } = require('./export_studylab_procedural_anki');
-const { validateProceduralApkg } = require('./validate_studylab_procedural_apkg');
-const { resolveSubjectPolicy } = require('./subject_policy_resolver');
-const { getCanonicalArtifactPaths } = require('./path_resolver');
+const {
+    parseEvidenceInput,
+    authorDomainProceduralContent,
+    executeDomainSpecialistTask
+} = require('./shared_studylab_author');
 
-/**
- * Standard error codes taxonomy mapping for physics problems.
- */
 const DEFAULT_PHYSICS_ERROR_MAP = {
     'work_constant_force': ['ERR_PHYS_UNIT_CONVERSION', 'ERR_PHYS_SIGN_CONVENTION', 'ERR_PHYS_ANGLE_RESOLUTION'],
     'work_energy_theorem': ['ERR_PHYS_SIGN_CONVENTION', 'ERR_PHYS_CONSERVATION_BOUNDARY', 'ERR_PHYS_SPEED_CONVERSION'],
@@ -29,460 +20,50 @@ const DEFAULT_PHYSICS_ERROR_MAP = {
     'circuit_numerical': ['ERR_PHYS_SERIES_PARALLEL_CONFUSION', 'ERR_PHYS_OHMS_LAW_MISAPPLIED']
 };
 
-const { parseEvidenceInput, normalizeRawSourceData, parseMarkdownEvidencePackText } = require('./shared_studylab_author');
+const PHYSICS_DOMAIN_CONFIG = {
+    agentId: 'physics-numerical-apkg-author',
+    subject: 'Physics',
+    domain: 'Physics',
+    sidecarDomain: 'Physics',
+    idPrefix: 'phys-q-',
+    defaultPatternId: 'pat-phys-default',
+    patternIdPrefix: 'pat-phys',
+    errorMap: DEFAULT_PHYSICS_ERROR_MAP,
+    defaultErrorCategories: ['ERR_PHYS_UNIT_CONVERSION', 'ERR_PHYS_SIGN_CONVENTION'],
+    defaultRecognitionSignal: 'पिंड पर लगने वाले बल, विस्थापन एवं गतिज ऊर्जा में परिवर्तन के संकेतों की पहचान करें',
+    defaultExpectedMethod: 'भौतिक मॉडल -> FBD/घटक वियोजन -> शासी नियम -> समीकरण हल -> SI मात्रक -> सार्थकता जांच',
+    defaultDecisionPoint: 'बल तथा विस्थापन के बीच कोण का निर्धारण करें तथा उचित कार्य सूत्र चुनें',
+    defaultTrap: 'SI मात्रक परिवर्तन (km/h से m/s या cm से m) अथवा घर्षण के ऋणात्मक चिन्ह की उपेक्षा',
+    solutionHeader: 'चरणबद्ध भौतिक समाधान (6-Stage Pipeline)',
+    formatFallbackSolution: (rawQ, answer) =>
+        `हल: ${rawQ.statement} का चरणबद्ध विश्लेषण करने पर प्राप्त परिणाम ${answer} है।`,
+    formatVerification: (answer) =>
+        `विमीय एवं भौतिक सार्थकता जांच (Sanity Check): प्राप्त उत्तर ${answer} विमीय दृष्टि से सुसंगत है, सभी SI मात्रक संतुलित हैं तथा भौतिक सीमांत शर्ते पूर्ण होती हैं।`,
+    getDefaultPrerequisite: () => 'physics.mechanics.work_energy_power',
+    hintTemplates: {
+        defaultTitle: 'भौतिक परिघटना',
+        defaultMethod: 'मानक भौतिक नियम व समीकरण',
+        defaultDeepStruct: 'मूलभूत भौतिक सिद्धांत',
+        formatTier1: (title, deepStruct) => `भौतिक सिद्धांत पहचानें: ${title} के अंतर्गत ${deepStruct} की पहचान करें।`,
+        formatTier2: (method) => `रणनीति एवं समीकरण: ${method} स्थापित करें तथा आवश्यक SI मात्रकों का निर्धारण करें।`,
+        formatTier3: () => 'चरणबद्ध संक्रिया: समीकरण में ज्ञात मान प्रतिस्थापित कर आवश्यक अज्ञात राशि की गणना करें।'
+    }
+};
 
-/**
- * Parses markdown evidence pack or raw source JSON into structured domain data.
- */
 function parsePhysicsEvidence(evidenceInput) {
     return parseEvidenceInput(evidenceInput, 'Physics', 'Physics');
 }
 
-
-
-
-
-/**
- * Builds non-leaking, pedagogical 3-tier progressive hints for Physics numericals.
- */
-function buildProgressiveHints(prob, pattern, answer) {
-    let tier1 = '';
-    let tier2 = '';
-    let tier3 = '';
-
-    // 1. Authoritative Specialist / LLM Hints Check
-    if (prob && prob.hints && prob.hints.tier1_conceptual && prob.hints.tier2_strategic && prob.hints.tier3_next_step) {
-        tier1 = prob.hints.tier1_conceptual;
-        tier2 = prob.hints.tier2_strategic;
-        tier3 = prob.hints.tier3_next_step;
-    } else if (pattern && pattern.hints && pattern.hints.tier1_conceptual && pattern.hints.tier2_strategic && pattern.hints.tier3_next_step) {
-        tier1 = pattern.hints.tier1_conceptual;
-        tier2 = pattern.hints.tier2_strategic;
-        tier3 = pattern.hints.tier3_next_step;
-    } else if (pattern && (pattern.governing_method || pattern.deep_structure || pattern.title)) {
-        const title = pattern.title || 'भौतिक परिघटना';
-        const method = pattern.governing_method || 'मानक भौतिक नियम व समीकरण';
-        const deepStruct = pattern.deep_structure || 'मूलभूत भौतिक सिद्धांत';
-        tier1 = `भौतिक सिद्धांत पहचानें: ${title} के अंतर्गत ${deepStruct} की पहचान करें।`;
-        tier2 = `रणनीति एवं समीकरण: ${method} स्थापित करें तथा आवश्यक SI मात्रकों का निर्धारण करें।`;
-        tier3 = `चरणबद्ध संक्रिया: समीकरण में ज्ञात मान प्रतिस्थापित कर आवश्यक अज्ञात राशि की गणना करें।`;
-    } else {
-        throw new Error(`[MISSING_AUTHORITATIVE_HINTS] Question '${prob && (prob.id || prob.source_id)}' lacks 3-tier progressive hints. Scripts are not permitted to invent generic hints.`);
-    }
-
-    // Explicit Anti-Leak Assertion Check (Fail Closed - No Silent Overwriting)
-    if (hintLeaksAnswer(tier1, answer)) {
-        throw new Error(`[HINT_ANSWER_LEAKAGE_FATAL] Tier 1 hint leaks final answer '${answer}': "${tier1}"`);
-    }
-    if (hintLeaksAnswer(tier2, answer)) {
-        throw new Error(`[HINT_ANSWER_LEAKAGE_FATAL] Tier 2 hint leaks final answer '${answer}': "${tier2}"`);
-    }
-    if (hintLeaksAnswer(tier3, answer)) {
-        throw new Error(`[HINT_ANSWER_LEAKAGE_FATAL] Tier 3 hint leaks final answer '${answer}': "${tier3}"`);
-    }
-
-    return {
-        tier1_conceptual: tier1,
-        tier2_strategic: tier2,
-        tier3_next_step: tier3
-    };
-}
-
-/**
- * Authors canonical StudyLab procedural questions and patterns from extracted source evidence.
- */
 function authorPhysicsProceduralContent(evidenceInput, options = {}) {
-    const parsed = parsePhysicsEvidence(evidenceInput);
-
-    const patterns = parsed.problem_patterns || [];
-    const sourceProblems = parsed.source_problems || [];
-
-    if (sourceProblems.length === 0) {
-        throw new Error('ZERO_SOLVABLE_PRACTICE_QUESTIONS: Source evidence contains no solvable practice problems');
-    }
-
-    const patternMap = {};
-    for (const p of patterns) {
-        patternMap[p.pattern_id] = p;
-    }
-
-    const canonicalQuestions = [];
-
-    for (let i = 0; i < sourceProblems.length; i++) {
-        const rawQ = sourceProblems[i];
-        const qNum = String(i + 1).padStart(3, '0');
-        const qId = 'phys-q-' + qNum;
-
-        const patternId = rawQ.pattern_ref || (patterns[0] ? patterns[0].pattern_id : 'pat-phys-default');
-        const pattern = patternMap[patternId] || {};
-
-        const qType = rawQ.raw_type === 'mcq' ? 'mcq' : 'numerical';
-        const answer = String(rawQ.correct_answer || '').trim();
-
-        // 1. Provenance
-        const provenance = {
-            origin: 'authentic_pyq',
-            source: rawQ.exam || parsed.source_title || 'Authentic Past Exam'
-        };
-
-        // 2. Options (for MCQ)
-        let optionsList = [];
-        if (qType === 'mcq') {
-            optionsList = Array.isArray(rawQ.options) ? [...rawQ.options] : [];
-            // Assert MCQ option count invariant
-            if (optionsList.length < 4) {
-                throw new Error(`[MCQ_INVARIANT_VIOLATION] '${qId}' has fewer than 4 options (${optionsList.length} provided)`);
-            }
-        }
-
-        // 3. Recognition Signals
-        let recSignals = pattern.deep_structure ? [pattern.deep_structure] : [];
-        if (recSignals.length === 0) {
-            recSignals = ['पिंड पर लगने वाले बल, विस्थापन एवं गतिज ऊर्जा में परिवर्तन के संकेतों की पहचान करें'];
-        }
-
-        // 4. Expected Method (6-stage physics numerical pipeline)
-        const expectedMethod = pattern.governing_method || 'भौतिक मॉडल -> FBD/घटक वियोजन -> शासी नियम -> समीकरण हल -> SI मात्रक -> सार्थकता जांच';
-
-        // 5. Decision Points
-        const decisionPoints = (pattern.decision_points && pattern.decision_points.length > 0)
-            ? pattern.decision_points
-            : ['बल तथा विस्थापन के बीच कोण का निर्धारण करें तथा उचित कार्य सूत्र चुनें'];
-
-        // 6. Traps
-        const trap = (pattern.common_traps && pattern.common_traps.length > 0)
-            ? pattern.common_traps[0]
-            : 'SI मात्रक परिवर्तन (km/h से m/s या cm से m) अथवा घर्षण के ऋणात्मक चिन्ह की उपेक्षा';
-
-        // 7. Error Categories
-        const errorCats = (pattern.error_categories && pattern.error_categories.length > 0)
-            ? pattern.error_categories
-            : ['ERR_PHYS_UNIT_CONVERSION', 'ERR_PHYS_SIGN_CONVENTION'];
-
-        // 8. 3-Tier Progressive Hints (Strict Anti-Leak)
-        const hints = buildProgressiveHints(rawQ, pattern, answer);
-
-        // 9. Solution (6-Stage Physical Numerical Pipeline)
-        let solution = '';
-        if (Array.isArray(rawQ.source_solution_steps) && rawQ.source_solution_steps.length > 0) {
-            solution = 'चरणबद्ध भौतिक समाधान (6-Stage Pipeline):\n' + rawQ.source_solution_steps.map((st, sIdx) => `${sIdx + 1}. ${st}`).join('\n');
-        } else {
-            solution = `हल: ${rawQ.statement} का चरणबद्ध विश्लेषण करने पर प्राप्त परिणाम ${answer} है।`;
-        }
-
-        // 10. Verification (Physical Sanity & Dimensional Analysis)
-        const verification = `विमीय एवं भौतिक सार्थकता जांच (Sanity Check): प्राप्त उत्तर ${answer} विमीय दृष्टि से सुसंगत है, सभी SI मात्रक संतुलित हैं तथा भौतिक सीमांत शर्ते पूर्ण होती हैं।`;
-
-        // 11. Prerequisites
-        const prerequisites = (Array.isArray(rawQ.prerequisites) && rawQ.prerequisites.length > 0)
-            ? rawQ.prerequisites
-            : ['physics.mechanics.work_energy_power'];
-
-        canonicalQuestions.push({
-            id: qId,
-            source_question_id: rawQ.source_question_id || rawQ.source_id || rawQ.id || qId,
-            question_number: rawQ.question_number || undefined,
-            pattern_id: patternId,
-            provenance,
-            question_type: qType,
-            difficulty: rawQ.difficulty || 2.0,
-            question: rawQ.statement,
-            options: qType === 'mcq' ? optionsList : undefined,
-            correct_option: qType === 'mcq' ? answer : undefined,
-            correct_answer: answer,
-            recognition_signals: recSignals,
-            expected_method: expectedMethod,
-            decision_points: decisionPoints,
-            trap,
-            error_category: errorCats,
-            hints,
-            solution,
-            verification,
-            prerequisites
-        });
-    }
-
-    const canonicalQuestionBank = {
-        schema_version: '1.0.0',
-        domain: parsed.domain || 'Physics',
-        chapter: parsed.chapter,
-        skill_id: parsed.skill_id || `physics.${(parsed.chapter || 'general').toLowerCase().replace(/[^a-z0-9_]/g, '_')}`,
-        language: 'hi',
-        provenance: {
-            source: parsed.source_title,
-            chapter: parsed.chapter,
-            evidence_hash: options.evidenceHash || '0000000000000000000000000000000000000000000000000000000000000000'
-        },
-        patterns: patterns,
-        questions: canonicalQuestions
-    };
-
-    return canonicalQuestionBank;
+    return authorDomainProceduralContent(evidenceInput, PHYSICS_DOMAIN_CONFIG, options);
 }
 
-/**
- * Executes the complete physics-numerical-apkg-author specialist task workflow.
- * 
- * @param {Object} task The orchestration task object
- * @param {Object} context Execution context
- * @returns {Object} Structured 11-field handoff object
- */
 async function executePhysicsSpecialistTask(task, context = {}) {
-    const startTime = Date.now();
-
-    // 1. Single-Writer & Ownership Enforcement
-    if (task.owner_agent !== 'physics-numerical-apkg-author' && task.writer_agent !== 'physics-numerical-apkg-author') {
-        throw new Error(`[OWNERSHIP_VIOLATION] Task '${task.task_id}' designated for '${task.owner_agent}', cannot be executed by physics-numerical-apkg-author`);
-    }
-
-    const subject = context.subject || task.subject || 'Physics';
-    const chapter = context.chapter || task.chapter || null;
-    if (!chapter) {
-        throw new Error(`[MISSING_CHAPTER] Physics specialist task '${task.task_id}' requires explicit chapter context.`);
-    }
-    const targetPath = task.target_path;
-    const retryCount = context.retryCount || 0;
-
-    // 2. Determine procedural mode
-    const policy = resolveSubjectPolicy(subject);
-    const proceduralMode = context.procedural_mode || policy.procedural_mode || 'markdown';
-
-    // 3. Resolve evidence input (with Phase 7 task-scoped context slice support)
-    let evidenceInput = null;
-    if (context.contextSlice || task.contextSlice) {
-        const sliceManifest = task.contextPlan || context.contextPlan || null;
-        if (sliceManifest) {
-            const { verifyContextProvenance } = require('./context_planner');
-            verifyContextProvenance(sliceManifest, context.evidenceHash);
-        }
-        evidenceInput = context.contextSlice || task.contextSlice;
-        if (typeof evidenceInput === 'object' && evidenceInput.context_slice_content) {
-            evidenceInput = evidenceInput.context_slice_content;
-        }
-    }
-    if (!evidenceInput) {
-        evidenceInput = context.evidencePack || context.sourceFixture || null;
-    }
-    if (!evidenceInput && task.inputs && task.inputs[0] && fs.existsSync(task.inputs[0])) {
-        evidenceInput = task.inputs[0];
-    }
-    if (!evidenceInput) {
-        const scratchEvidence = path.resolve(__dirname, 'scratch/evidence-pack.md');
-        if (fs.existsSync(scratchEvidence)) {
-            evidenceInput = scratchEvidence;
-        }
-    }
-
-    if (!evidenceInput) {
-        return {
-            status: 'FAILED',
-            agent: 'physics-numerical-apkg-author',
-            task_id: task.task_id,
-            inputs_consumed: [],
-            outputs_produced: [],
-            output_paths: [],
-            validation_result: { passed: false, errors: ['No evidence pack or source fixture available'] },
-            warnings: [],
-            errors: ['MISSING_EVIDENCE_INPUT: Unable to locate evidence pack for Physics specialist'],
-            dependencies_satisfied: true,
-            retry_count: retryCount
-        };
-    }
-
-    // 4. If mode is none, suppress
-    if (proceduralMode === 'none') {
-        return {
-            status: 'SUPPRESSED',
-            agent: 'physics-numerical-apkg-author',
-            task_id: task.task_id,
-            inputs_consumed: [String(evidenceInput)],
-            outputs_produced: [],
-            output_paths: [],
-            validation_result: { passed: true },
-            warnings: ['Suppressed by subject procedural_mode=none policy'],
-            errors: [],
-            dependencies_satisfied: true,
-            retry_count: retryCount
-        };
-    }
-
-    try {
-        // 5. Author Canonical Procedural Content
-        const canonicalQB = authorPhysicsProceduralContent(evidenceInput, {
-            evidenceHash: context.evidenceHash
-        });
-
-        // 6. Validate canonical data in-memory before rendering
-        const inMemVal = validateQuestionBankContent(canonicalQB);
-        if (!inMemVal.isValid) {
-            return {
-                status: 'FAILED',
-                agent: 'physics-numerical-apkg-author',
-                task_id: task.task_id,
-                inputs_consumed: [String(evidenceInput)],
-                outputs_produced: [],
-                output_paths: [],
-                validation_result: { passed: false, errors: inMemVal.errors },
-                warnings: inMemVal.warnings,
-                errors: inMemVal.errors,
-                dependencies_satisfied: true,
-                retry_count: retryCount
-            };
-        }
-
-        const outputsProduced = [];
-
-        // 7. Render Markdown Question Bank (if mode is markdown or both)
-        if (proceduralMode === 'markdown' || proceduralMode === 'both') {
-            if (task.track_key === 'proceduralQuestionBank' || targetPath.endsWith('.md')) {
-                const md = renderQuestionBankToMarkdown(canonicalQB);
-                const outDir = path.dirname(targetPath);
-                fs.mkdirSync(outDir, { recursive: true });
-                fs.writeFileSync(targetPath, md, 'utf8');
-
-                // Independent Markdown Validation
-                const mdVal = validateQuestionBankMarkdown(md, targetPath);
-                if (!mdVal.isValid) {
-                    return {
-                        status: 'FAILED',
-                        agent: 'physics-numerical-apkg-author',
-                        task_id: task.task_id,
-                        inputs_consumed: [String(evidenceInput)],
-                        outputs_produced: [targetPath],
-                        output_paths: [targetPath],
-                        validation_result: { passed: false, errors: mdVal.errors },
-                        warnings: mdVal.warnings,
-                        errors: mdVal.errors,
-                        dependencies_satisfied: true,
-                        retry_count: retryCount
-                    };
-                }
-                outputsProduced.push(targetPath);
-            }
-            if (task.track_key === 'practiceQuestions' || (targetPath && targetPath.endsWith('_PracticeQuestions.json'))) {
-                const outDir = path.dirname(targetPath);
-                fs.mkdirSync(outDir, { recursive: true });
-                fs.writeFileSync(targetPath, JSON.stringify({
-                    schema_version: '1.0.0',
-                    domain: 'Physics',
-                    chapter,
-                    skill_id: canonicalQB.skill_id,
-                    language: 'hi',
-                    provenance: canonicalQB.provenance,
-                    questions: canonicalQB.questions
-                }, null, 2), 'utf8');
-                outputsProduced.push(targetPath);
-            }
-            if (task.track_key === 'problemPatterns' || (targetPath && targetPath.endsWith('_ProblemPatterns.json'))) {
-                const outDir = path.dirname(targetPath);
-                fs.mkdirSync(outDir, { recursive: true });
-                fs.writeFileSync(targetPath, JSON.stringify({
-                    schema_version: '1.0.0',
-                    id: `pat-phys-${chapter.toLowerCase()}`,
-                    title: `${chapter} Problem Patterns`,
-                    domain: 'Physics',
-                    chapter,
-                    skill_id: canonicalQB.skill_id,
-                    language: 'hi',
-                    patterns: canonicalQB.patterns || []
-                }, null, 2), 'utf8');
-                outputsProduced.push(targetPath);
-            }
-        }
-
-        // 8. Compile Procedural APKG (if mode is apkg or both)
-        if (proceduralMode === 'apkg' || proceduralMode === 'both') {
-            if (task.track_key === 'proceduralApkg' || targetPath.endsWith('.apkg')) {
-                const outDir = path.dirname(targetPath);
-                fs.mkdirSync(outDir, { recursive: true });
-
-                // Also generate intermediate PracticeQuestions and ProblemPatterns
-                const intermediateDir = path.resolve(outDir, '../Optional');
-                fs.mkdirSync(intermediateDir, { recursive: true });
-                const pqPath = path.join(intermediateDir, `${chapter}_PracticeQuestions.json`);
-                const ppPath = path.join(intermediateDir, `${chapter}_ProblemPatterns.json`);
-
-                fs.writeFileSync(pqPath, JSON.stringify({
-                    schema_version: '1.0.0',
-                    domain: 'Physics',
-                    chapter,
-                    skill_id: canonicalQB.skill_id,
-                    language: 'hi',
-                    provenance: canonicalQB.provenance,
-                    questions: canonicalQB.questions
-                }, null, 2), 'utf8');
-
-                fs.writeFileSync(ppPath, JSON.stringify({
-                    schema_version: '1.0.0',
-                    id: `pat-phys-${chapter.toLowerCase()}`,
-                    title: `${chapter} Problem Patterns`,
-                    domain: 'Physics',
-                    chapter,
-                    skill_id: canonicalQB.skill_id,
-                    patterns: canonicalQB.patterns || []
-                }, null, 2), 'utf8');
-
-                const manifestPath = targetPath.replace(/\.apkg$/, '.manifest.json');
-                await exportStudyLabProceduralAnki({
-                    questionsPath: pqPath,
-                    patternsPath: ppPath,
-                    outputPath: targetPath,
-                    manifestPath: manifestPath,
-                    subject: 'Physics',
-                    chapter
-                });
-
-                const apkgVal = await validateProceduralApkg(targetPath, false);
-                if (!apkgVal.isValid) {
-                    return {
-                        status: 'FAILED',
-                        agent: 'physics-numerical-apkg-author',
-                        task_id: task.task_id,
-                        inputs_consumed: [String(evidenceInput)],
-                        outputs_produced: [targetPath],
-                        output_paths: [targetPath],
-                        validation_result: { passed: false, errors: apkgVal.errors },
-                        warnings: apkgVal.warnings || [],
-                        errors: apkgVal.errors,
-                        dependencies_satisfied: true,
-                        retry_count: retryCount
-                    };
-                }
-                outputsProduced.push(targetPath);
-            }
-        }
-
-        return {
-            status: 'SUCCESS',
-            agent: 'physics-numerical-apkg-author',
-            task_id: task.task_id,
-            inputs_consumed: [String(evidenceInput)],
-            outputs_produced: outputsProduced,
-            output_paths: outputsProduced,
-            validation_result: { passed: true, validator: 'validate_studylab_question_bank.js', errors: [] },
-            warnings: [],
-            errors: [],
-            dependencies_satisfied: true,
-            retry_count: retryCount
-        };
-    } catch (err) {
-        return {
-            status: 'FAILED',
-            agent: 'physics-numerical-apkg-author',
-            task_id: task.task_id,
-            inputs_consumed: [String(evidenceInput)],
-            outputs_produced: [],
-            output_paths: [],
-            validation_result: { passed: false, errors: [err.message] },
-            warnings: [],
-            errors: [err.message],
-            dependencies_satisfied: true,
-            retry_count: retryCount
-        };
-    }
+    return executeDomainSpecialistTask(PHYSICS_DOMAIN_CONFIG, task, context);
 }
 
 module.exports = {
+    DEFAULT_PHYSICS_ERROR_MAP,
     parsePhysicsEvidence,
     authorPhysicsProceduralContent,
     executePhysicsSpecialistTask

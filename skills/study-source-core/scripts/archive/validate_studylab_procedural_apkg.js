@@ -31,14 +31,14 @@ const initSqlJs = require('sql.js');
 const JSZip = require('jszip');
 const Ajv = require('ajv');
 
-const { VALID_DOMAINS } = require('./validate_studylab_procedural');
-const { validateHtmlFieldSafety } = require('./validate_apkg');
-const { getVaultRoot } = require('./path_resolver');
-const { validateStudyLabLevels1to6, validateStudyLabLevels1to7 } = require('./validate_studylab_levels_1_6');
+const { VALID_DOMAINS } = require('../validate_studylab_procedural');
+const { validateHtmlFieldSafety } = require('../validate_apkg');
+const { getVaultRoot } = require('../path_resolver');
+const { validateStudyLabLevels1to6, validateStudyLabLevels1to7 } = require('../validate_studylab_levels_1_6');
 
 // Initialize Ajv with rich contract schema
 const ajv = new Ajv({ allErrors: true, strict: false });
-const SCHEMAS_DIR = path.resolve(__dirname, '../resources/schemas');
+const SCHEMAS_DIR = path.resolve(__dirname, '../../resources/schemas');
 
 let validateRichContract = null;
 let validateApkgAnchor = null;

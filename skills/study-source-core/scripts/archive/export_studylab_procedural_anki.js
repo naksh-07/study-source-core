@@ -34,13 +34,13 @@ const crypto = require('crypto');
 
 const initSqlJs = require('sql.js');
 
-const { validateProceduralContent } = require('./validate_studylab_procedural');
-const { validatePracticeQuestionsContent } = require('./validate_studylab_practice_questions');
+const { validateProceduralContent } = require('../validate_studylab_procedural');
+const { validatePracticeQuestionsContent } = require('../validate_studylab_practice_questions');
 const {
     loadManifest,
     recordArtifact
-} = require('./artifact_provenance');
-const { getVaultRoot, normalizeName } = require('./path_resolver');
+} = require('../artifact_provenance');
+const { getVaultRoot, normalizeName } = require('../path_resolver');
 const {
     generateDeterministicGuid,
     calculateFieldChecksum,
@@ -49,7 +49,7 @@ const {
     createAnkiDatabase,
     assembleApkgStream,
     assembleApkgZip
-} = require('./shared_anki_utils');
+} = require('../shared_anki_utils');
 
 let canonicalContractsCache = null;
 
@@ -59,10 +59,10 @@ let canonicalContractsCache = null;
 function getCanonicalContracts() {
     if (!canonicalContractsCache) {
         try {
-            const { getAllContractsSync } = require('./procedural_db_client');
+            const { getAllContractsSync } = require('../procedural_db_client');
             canonicalContractsCache = getAllContractsSync();
         } catch (_) {
-            const contractsPath = path.resolve(__dirname, '../resources/schemas/studylab-canonical-contracts.json');
+            const contractsPath = path.resolve(__dirname, '../../resources/schemas/studylab-canonical-contracts.json');
             if (fs.existsSync(contractsPath)) {
                 try {
                     canonicalContractsCache = JSON.parse(fs.readFileSync(contractsPath, 'utf8'));

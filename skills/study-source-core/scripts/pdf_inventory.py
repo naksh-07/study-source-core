@@ -34,8 +34,19 @@ def get_pdf_page_count(pdf_path: Path) -> int:
             elif mod == 'PyPDF2':
                 PyPDF2 = __import__('PyPDF2')
                 with open(pdf_path, 'rb') as f:
-                    reader = PyPDF2.PdfFileReader(f)
-                    return reader.getNumPages()
+                    reader_cls = getattr(PyPDF2, 'PdfReader', None) or PyPDF2.PdfFileReader
+                    reader = reader_cls(f)
+                    return len(reader.pages) if hasattr(reader, 'pages') else reader.getNumPages()
+            elif mod == 'pdfplumber':
+                pdfplumber = __import__('pdfplumber')
+                with pdfplumber.open(str(pdf_path)) as pdf:
+                    return len(pdf.pages)
+            elif mod == 'pypdfium2':
+                pypdfium2 = __import__('pypdfium2')
+                doc = pypdfium2.PdfDocument(str(pdf_path))
+                cnt = len(doc)
+                doc.close()
+                return cnt
         except Exception:
             pass
 
