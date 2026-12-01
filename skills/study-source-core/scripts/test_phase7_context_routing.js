@@ -795,7 +795,7 @@ async function main() {
             subject: 'Math',
             chapter: 'LCM-HCF',
             evidenceHash: synthetic.hash,
-            context: { evidencePack: synthetic.filePath },
+            context: { evidencePack: synthetic.filePath, customRoot: SCRATCH_DIR },
             tasks: [
                 {
                     task_id: 'task-failing-1',
