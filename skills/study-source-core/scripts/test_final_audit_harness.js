@@ -187,7 +187,10 @@ async function main() {
     console.log('\n--- STAGE 3: Idempotency & Determinism (Section 23) ---');
 
     await runAuditTest('3.1 Double-Run Idempotency: Running packaging twice on identical inputs produces identical hashes', async () => {
-        const mathDir = resolveChapterDir('Maths', 'LCM-HCF');
+        const srcMathDir = resolveChapterDir('Maths', 'LCM-HCF');
+        const mathDir = path.join(SCRATCH_DIR, 'idempotency_math_copy');
+        if (fs.existsSync(mathDir)) fs.rmSync(mathDir, { recursive: true, force: true });
+        fs.cpSync(srcMathDir, mathDir, { recursive: true });
         const scratch1 = path.join(SCRATCH_DIR, 'idempotency_run1');
         const scratch2 = path.join(SCRATCH_DIR, 'idempotency_run2');
 

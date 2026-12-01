@@ -560,9 +560,16 @@ async function runPhase40Tests() {
             subjectName = 'Math';
         }
 
-        const exportRes = await exportStudyLabProceduralAnki(realChapterDir, {
+        const tempChapterDir = path.join(SCRATCH_DIR, `prod_copy_${chapterName}`);
+        const tempOutDir = path.join(SCRATCH_DIR, `prod_out_${chapterName}`);
+        if (fs.existsSync(tempChapterDir)) fs.rmSync(tempChapterDir, { recursive: true, force: true });
+        fs.cpSync(realChapterDir, tempChapterDir, { recursive: true });
+        fs.mkdirSync(tempOutDir, { recursive: true });
+
+        const exportRes = await exportStudyLabProceduralAnki(tempChapterDir, {
             chapter: chapterName,
-            subject: subjectName
+            subject: subjectName,
+            outputDir: tempOutDir
         });
 
         assert.strictEqual(exportRes.success, true, `Export failed for production ${chapterName}`);

@@ -21,6 +21,7 @@
 
 const assert = require('assert');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 const {
@@ -38,7 +39,7 @@ const { validateApkg } = require('./validate_apkg');
 const { validateProceduralApkg } = require('./archive/validate_studylab_procedural_apkg');
 
 const VAULT_ROOT = getVaultRoot(__dirname);
-const SCRATCH_DIR = path.resolve(__dirname, 'scratch/vnext_orchestration_tests');
+const SCRATCH_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studycore-vnext-orch-'));
 
 let totalTests = 0;
 let passedTests = 0;
@@ -76,7 +77,8 @@ async function main() {
             chapter: 'LCM-HCF',
             basicCandidateCount: 10,
             clozeCandidateCount: 5,
-            practiceQuestionsCount: 4
+            practiceQuestionsCount: 4,
+            customRoot: SCRATCH_DIR
         });
 
         const dispatchedAgents = [];
@@ -262,7 +264,8 @@ async function main() {
             artifactPolicy: { notes: true, basic: true, cloze: true, imageOcclusion: true, mindmap: true, slideDeck: true, problemPatterns: false, practiceQuestions: false, proceduralApkg: false, apkg: true, bmGraph: true, bmQa: true },
             subject: 'History',
             chapter: 'AncientIndia',
-            basicCandidateCount: 5
+            basicCandidateCount: 5,
+            customRoot: SCRATCH_DIR
         });
 
         let basicAttempts = 0;
@@ -361,7 +364,8 @@ async function main() {
             subject: 'History',
             chapter: 'Rome',
             basicCandidateCount: 5,
-            clozeCandidateCount: 5
+            clozeCandidateCount: 5,
+            customRoot: SCRATCH_DIR
         });
 
         const dummyNotesFile = path.join(SCRATCH_DIR, 'Rome_Notes.md');
@@ -488,6 +492,8 @@ async function main() {
     console.log('\n================================================================================');
     console.log(`ORCHESTRATION TEST SUITE SUMMARY: ${passedTests} Passed, ${failedTests} Failed (Total: ${totalTests})`);
     console.log('================================================================================\n');
+
+    try { fs.rmSync(SCRATCH_DIR, { recursive: true, force: true }); } catch (_) {}
 
     if (failedTests > 0) {
         process.exit(1);

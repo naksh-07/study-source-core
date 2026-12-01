@@ -21,6 +21,7 @@
 
 const assert = require('assert');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 const {
@@ -37,7 +38,7 @@ const { getVaultRoot } = require('./path_resolver');
 const { verifyArtifactLineage } = require('./artifact_provenance');
 
 const VAULT_ROOT = getVaultRoot(__dirname);
-const SCRATCH_DIR = path.resolve(__dirname, 'scratch/vnext_adversarial_tests');
+const SCRATCH_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studycore-vnext-adv-'));
 
 let totalAttacks = 0;
 let passedAttacks = 0;
@@ -71,7 +72,8 @@ async function main() {
         const graph = buildExecutionTaskGraph({
             subject: 'History',
             chapter: 'MauryanEmpire',
-            basicCandidateCount: 5
+            basicCandidateCount: 5,
+            customRoot: SCRATCH_DIR
         });
 
         // Simulate parent skipping dispatch of basic flashcards
@@ -218,7 +220,8 @@ async function main() {
         const graph = buildExecutionTaskGraph({
             subject: 'History',
             chapter: 'GuptaEmpire',
-            basicCandidateCount: 5
+            basicCandidateCount: 5,
+            customRoot: SCRATCH_DIR
         });
 
         // Basic task fails
@@ -254,7 +257,8 @@ async function main() {
             subject: 'Geography',
             chapter: 'Rivers',
             basicCandidateCount: 5,
-            clozeCandidateCount: 5
+            clozeCandidateCount: 5,
+            customRoot: SCRATCH_DIR
         });
 
         const notesFile = path.join(SCRATCH_DIR, 'Rivers_Notes.md');
@@ -410,7 +414,8 @@ async function main() {
         const graph = buildExecutionTaskGraph({
             subject: 'Maths',
             chapter: 'LCM-HCF',
-            basicCandidateCount: 5
+            basicCandidateCount: 5,
+            customRoot: SCRATCH_DIR
         });
 
         const result = await executeTaskWorkflow(graph, async (task) => {
@@ -437,6 +442,8 @@ async function main() {
     console.log('\n================================================================================');
     console.log(`ADVERSARIAL TEST SUITE SUMMARY: ${passedAttacks} Passed, ${failedAttacks} Failed (Total: ${totalAttacks})`);
     console.log('================================================================================\n');
+
+    try { fs.rmSync(SCRATCH_DIR, { recursive: true, force: true }); } catch (_) {}
 
     if (failedAttacks > 0) {
         process.exit(1);
