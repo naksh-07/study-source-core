@@ -132,7 +132,8 @@ async function runNonStudyLabRegressionSuite() {
             chapter: 'Europe',
             subject: 'Map',
             outputDir: scratchEurope,
-            skipProvenanceCheck: true
+            skipProvenanceCheck: true,
+            cleanIntermediates: false
         });
         assert.strictEqual(exportRes.success, true, 'Export failed');
         assert.strictEqual(exportRes.counts.ioNotes, 1, 'Expected 1 IO note');
@@ -175,7 +176,8 @@ async function runNonStudyLabRegressionSuite() {
             chapter: chapterName,
             subject: subjectName,
             outputDir: scratchMath,
-            skipProvenanceCheck: true
+            skipProvenanceCheck: true,
+            cleanIntermediates: false
         });
         assert.strictEqual(exportRes.success, true, 'Export failed');
         assert.strictEqual(exportRes.counts.ioNotes, 0, 'Expected 0 IO notes');

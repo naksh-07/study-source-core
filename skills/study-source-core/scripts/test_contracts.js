@@ -89,6 +89,9 @@ const { checkCrossArtifactIntegrity, checkProceduralConsistency, checkProcedural
 const { checkInvariants, extractInvariants } = require('./source_invariant_checker');
 const { evaluateArtifactRouting: evaluateMasterRouting, THRESHOLDS } = require('./routing_engine');
 const { auditNoteContract } = require('./note_contract_audit');
+const { parseNumericValue, detectHintLeak } = require('./hint_distractor_semantics');
+const { validateMapContent } = require('./validate_map');
+const { authorMathProceduralContent } = require('./author_math_studylab');
 const {
     generateDeterministicGuid: sharedGuid,
     calculateFieldChecksum: sharedChecksum,
@@ -3506,7 +3509,7 @@ aliases:
         fs.writeFileSync(srcPath, 'The boiling point of water is 100 degrees Celsius in 1995.', 'utf8');
         fs.writeFileSync(outPath, 'The boiling point of water is 212 degrees Fahrenheit.', 'utf8');
 
-        const invResult = checkInvariants(srcPath, outPath, 'SOURCE_ONLY');
+        const invResult = checkInvariants(srcPath, outPath, { sourceMode: 'SOURCE_ONLY' });
         assert.strictEqual(invResult.passed, false, 'Expected passed=false when source invariant is missing/unsupported');
         assert.strictEqual(invResult.isValid, false, 'Expected isValid=false alongside passed=false on failure');
     });
@@ -3522,6 +3525,112 @@ aliases:
         const latexRes = validateLatexContent(mdWithBackticks, 'inline_backticks.md', { silent: true });
         assert.strictEqual(latexRes.passed, true, `Expected inline backtick $ to be ignored, got issues: ${latexRes.issues.join('; ')}`);
         assert.strictEqual(latexRes.inlineMathCount, 1, 'Expected exactly 1 real inline math block');
+    });
+
+    // ----------------------------------------------------
+    // 115. Source Invariant Checker strips CRLF YAML frontmatter
+    // ----------------------------------------------------
+    await runTest('115. Source Invariant Checker strips Windows CRLF YAML frontmatter', () => {
+        const crlfDir = path.join(SCRATCH_DIR, 'invariant_crlf_test');
+        fs.mkdirSync(crlfDir, { recursive: true });
+        const srcPath = path.join(crlfDir, 'source.md');
+        const outPath = path.join(crlfDir, 'output.md');
+        fs.writeFileSync(srcPath, '---\r\ntitle: CRLF Test\r\nversion: 99\r\n---\r\nWater boils at 100 degrees Celsius.\r\n', 'utf8');
+        fs.writeFileSync(outPath, '---\r\ntitle: CRLF Test\r\nversion: 100\r\n---\r\nWater boils at 100 degrees Celsius.\r\n', 'utf8');
+
+        const invResult = checkInvariants(srcPath, outPath, { sourceMode: 'SOURCE_ONLY' });
+        assert.strictEqual(invResult.passed, true, 'Expected CRLF YAML frontmatter numbers to be stripped before invariant check');
+        assert.strictEqual(invResult.isValid, true, 'Expected isValid=true when only YAML frontmatter metadata differs');
+    });
+
+    // ----------------------------------------------------
+    // 116. parseNumericValue handles fractions and percentages
+    // ----------------------------------------------------
+    await runTest('116. hint_distractor_semantics: parseNumericValue parses fractions ("1/2") and percentages ("50%")', () => {
+        assert.strictEqual(parseNumericValue('1/2'), 0.5, 'Expected parseNumericValue("1/2") === 0.5');
+        assert.strictEqual(parseNumericValue('50%'), 0.5, 'Expected parseNumericValue("50%") === 0.5');
+    });
+
+    // ----------------------------------------------------
+    // 117. detectHintLeak catches option-letter leak when correctOption is omitted
+    // ----------------------------------------------------
+    await runTest('117. hint_distractor_semantics: detectHintLeak detects option-letter leak via terminalAnswer', () => {
+        const leakRes = detectHintLeak('Choose Option B', '20 N', ['10 N', '20 N', '30 N', '40 N']);
+        assert.strictEqual(leakRes.hasLeak, true, 'Expected option-letter leak to be detected when correctOption is omitted');
+    });
+
+    // ----------------------------------------------------
+    // 118. LaTeX Validator ignores $$ inside inline code spans
+    // ----------------------------------------------------
+    await runTest('118. LaTeX Validator ignores $$ inside inline backticks', () => {
+        const md = 'Use `$$` for display math.\nNormal $x$.';
+        const latexRes = validateLatexContent(md, 'inline_display_backtick.md', { silent: true });
+        assert.strictEqual(latexRes.isValid, true, `Expected inline code $$ to be ignored, got issues: ${latexRes.issues.join('; ')}`);
+    });
+
+    // ----------------------------------------------------
+    // 119. Cross-Artifact Checker handles quoted YAML frontmatter values
+    // ----------------------------------------------------
+    await runTest('119. Cross-Artifact Checker accepts quoted YAML domain and chapter in checkProceduralConsistency', () => {
+        const mdContent = '---\ndomain: "Math"\nchapter: "LCM-HCF"\n---\n# LCM-HCF\n';
+        const jsonContent = JSON.stringify({ domain: 'Math', chapter: 'LCM-HCF', patterns: [] });
+        const check = checkProceduralConsistency(__dirname, { chapter: 'LCM-HCF', mdContent, jsonContent });
+        assert.strictEqual(check.isValid, true, `Expected quoted YAML frontmatter to match JSON, got: ${JSON.stringify(check.divergences)}`);
+    });
+
+    // ----------------------------------------------------
+    // 120. MindMap Validator guards null crossLinks entries without throwing
+    // ----------------------------------------------------
+    await runTest('120. MindMap Validator rejects crossLinks: [null] cleanly without throwing', () => {
+        const res = validateMapContent({
+            id: 'map-null-crosslink',
+            title: 'Null CrossLink Test',
+            subject: 'Science',
+            language: 'hi',
+            root: { id: 'root', label: 'Root', children: [] },
+            crossLinks: [null]
+        });
+        assert.strictEqual(res.isValid, false, 'Expected isValid=false for null crossLink entry');
+        assert(Array.isArray(res.errors) && res.errors.length > 0, 'Expected descriptive validation errors');
+    });
+
+    // ----------------------------------------------------
+    // 121. authorMathProceduralContent preserves numeric correct_answer: 0
+    // ----------------------------------------------------
+    await runTest('121. authorMathProceduralContent preserves numeric correct_answer: 0', () => {
+        const authored = authorMathProceduralContent({
+            chapter: 'ZeroAnswerTest',
+            subject: 'Math',
+            domain: 'Mathematics',
+            problem_patterns: [{
+                pattern_id: 'pat-zero',
+                title: 'Additive Identity',
+                deep_structure: 'Subtraction of identical terms',
+                governing_method: 'Evaluate difference directly'
+            }],
+            source_problems: [{
+                id: 'q-zero',
+                question_type: 'mcq',
+                statement: 'What is 5 - 5?',
+                options: ['0', '1', '2', '3'],
+                correct_answer: 0,
+                pattern_ref: 'pat-zero',
+                hints: {
+                    tier1_conceptual: 'Recall the additive identity property.',
+                    tier2_strategic: 'Subtract identical quantities.',
+                    tier3_next_step: 'Compute five minus five.'
+                }
+            }]
+        });
+        assert.strictEqual(authored.questions[0].correct_answer, '0', 'Expected numeric correct_answer: 0 to be preserved as "0"');
+    });
+
+    // ----------------------------------------------------
+    // 122. getCanonicalArtifactPaths resolves alias slug to canonical filename
+    // ----------------------------------------------------
+    await runTest('122. Path Resolver uses resolved chapter directory name for alias slugs (LCM & HCF -> LCM-HCF_Notes.md)', () => {
+        const paths = getCanonicalArtifactPaths('Math', 'LCM & HCF');
+        assert.strictEqual(path.basename(paths.notes.path), 'LCM-HCF_Notes.md', `Expected LCM-HCF_Notes.md, got ${paths.notes.path}`);
     });
 
     console.log(`\n====================================================`);

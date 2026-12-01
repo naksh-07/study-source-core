@@ -176,6 +176,7 @@ async function main() {
 
     await runSmokeCheck('STAGE 1', '1.4 Anti-Hardcoding & Zero-Mock Production Audit: Asserts zero fixture leaks or mock fallbacks', () => {
         const productionAuthorEngines = [
+            'shared_studylab_author.js',
             'author_physics_studylab.js',
             'author_math_studylab.js',
             'author_chemistry_studylab.js',

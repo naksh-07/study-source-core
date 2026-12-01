@@ -302,6 +302,7 @@ if (!fs.existsSync(skillsJsonPath)) {
 // 8. Production Scripts Purity & Anti-Hardcoding
 const scriptsDir = path.join(skillDir, 'scripts');
 const authorScripts = [
+  'shared_studylab_author.js',
   'author_physics_studylab.js',
   'author_math_studylab.js',
   'author_chemistry_studylab.js',
