@@ -113,6 +113,7 @@ function checkInvariants(sourcePath, outputPath, options = {}) {
       // In SOURCE_ONLY: any loss is a hard failure
       // In EXTEND: loss is also a failure (nothing from source should disappear)
       results.passed = false;
+      results.isValid = false;
     }
   }
 
@@ -126,6 +127,7 @@ function checkInvariants(sourcePath, outputPath, options = {}) {
         results.unsupportedNew++;
         results.details.push({ status: 'NEW_UNSUPPORTED', category: inv.category, value: inv.value });
         results.passed = false;
+        results.isValid = false;
       }
     }
   }

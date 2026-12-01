@@ -36,10 +36,49 @@ const JSZip = require('jszip');
 const { validateCompletionEvidenceFile, validateChapterCompletionEvidence } = require('./validate_completion_evidence');
 const { validateApkgContent } = require('./validate_apkg');
 const { validateStudyLabLevels1to7, validateStudyLabLevels1to6 } = require('./validate_studylab_levels_1_6');
-const { validateSolutionGraphDag, validateHintTierDisclosure } = require('./validate_studylab_procedural_apkg');
 const { validateQuestionBank } = require('./validate_studylab_question_bank');
 const { checkCrossArtifactIntegrity, checkProceduralConsistency } = require('./cross_artifact_checker');
-const { getVaultRoot, getCanonicalArtifactPaths, normalizeName } = require('./path_resolver');
+const { getVaultRoot, getCanonicalArtifactPaths, normalizeName, resolveChapterDir } = require('./path_resolver');
+const { resolveSubjectPolicy } = require('./subject_policy_resolver');
+
+function loadProceduralApkgHelpers() {
+    for (const modPath of ['./archive/validate_studylab_procedural_apkg', './validate_studylab_procedural_apkg']) {
+        try {
+            return require(modPath);
+        } catch (err) {
+            if (err.code !== 'MODULE_NOT_FOUND') throw err;
+        }
+    }
+    return null;
+}
+
+function safeResolveSubjectPolicy(subject) {
+    if (!subject) return null;
+    try {
+        return resolveSubjectPolicy(subject);
+    } catch (_) {
+        return null;
+    }
+}
+
+function hasOnlyQuestionBankInChapter(chapterDir) {
+    if (!chapterDir || !fs.existsSync(chapterDir)) return false;
+    const qbDirs = ['Questions', 'StudyLab'];
+    const hasQb = qbDirs.some(dir => {
+        const full = path.join(chapterDir, dir);
+        if (!fs.existsSync(full)) return false;
+        try {
+            return fs.readdirSync(full).some(f => f.endsWith('_Questions.md') || f.endsWith('_PracticeQuestions.json'));
+        } catch (_) {
+            return false;
+        }
+    });
+    if (!hasQb) return false;
+
+    const declDirs = ['Basic', 'Cloze', 'ImageOcclusion'];
+    const hasDeclSources = declDirs.some(d => fs.existsSync(path.join(chapterDir, d)));
+    return !hasDeclSources;
+}
 
 // ----------------------------------------------------
 // Gate 1: Physical Completion Evidence Verification
@@ -131,7 +170,31 @@ async function runGate3BinaryIntegrity(declarativeApkgPath, proceduralApkgPath, 
     const hasDecl = declarativeApkgPath && fs.existsSync(declarativeApkgPath);
     const hasProc = proceduralApkgPath && fs.existsSync(proceduralApkgPath);
 
+    let policy = options.policy || null;
+    if (!policy) {
+        const subjectHint = options.subject || (options.chapterDir ? path.basename(path.dirname(path.resolve(options.chapterDir))) : null);
+        policy = safeResolveSubjectPolicy(subjectHint);
+    }
+
+    const declRequired = policy ? policy.apkg === true : true;
+    const procRequired = policy ? policy.proceduralApkg === true : false;
+
     if (!hasDecl && !hasProc) {
+        if ((policy && !declRequired && !procRequired) || (!policy && hasOnlyQuestionBankInChapter(options.chapterDir))) {
+            checks.push({
+                check: 'PKG-POLICY-SKIP',
+                status: 'SKIPPED',
+                reason: 'No APKG required by subject runtime policy or only canonical Questions.md is active'
+            });
+            return {
+                gate: 'GATE_3_BINARY_INTEGRITY',
+                name: 'Binary Packaging Integrity & Model Isolation (PKG-01..15)',
+                status: 'SKIPPED',
+                errors,
+                warnings,
+                checks
+            };
+        }
         errors.push("Neither declarative nor procedural APKG found for binary certification.");
         return {
             gate: 'GATE_3_BINARY_INTEGRITY',
@@ -141,6 +204,10 @@ async function runGate3BinaryIntegrity(declarativeApkgPath, proceduralApkgPath, 
             warnings,
             checks
         };
+    }
+
+    if (policy && declRequired && !hasDecl) {
+        errors.push(`Declarative APKG required by subject policy (apkg: true) is missing: '${declarativeApkgPath}'`);
     }
 
     const SQL = await initSqlJs();
@@ -274,14 +341,17 @@ async function runGate3BinaryIntegrity(declarativeApkgPath, proceduralApkgPath, 
 
                             // PKG-11 & PKG-13: Solution DAG & Hint Leak in SQLite payload
                             if (payload.solution_graph && Array.isArray(payload.solution_graph.step_nodes)) {
-                                const dagRes = validateSolutionGraphDag(payload.solution_graph.step_nodes);
-                                if (!dagRes.isValid) {
-                                    errors.push(`[PKG-11] Procedural note ${nid} solution graph DAG has cycles: ${dagRes.errors.join('; ')}`);
+                                const procHelpers = loadProceduralApkgHelpers();
+                                if (procHelpers && typeof procHelpers.validateSolutionGraphDag === 'function') {
+                                    const dagRes = procHelpers.validateSolutionGraphDag(payload.solution_graph.step_nodes);
+                                    if (!dagRes.isValid) {
+                                        errors.push(`[PKG-11] Procedural note ${nid} solution graph DAG has cycles: ${dagRes.errors.join('; ')}`);
+                                    }
                                 }
 
                                 const finalAns = payload.correct_option || payload.final_answer || '';
-                                if (finalAns) {
-                                    const leakRes = validateHintTierDisclosure(payload.solution_graph.step_nodes, String(finalAns));
+                                if (finalAns && procHelpers && typeof procHelpers.validateHintTierDisclosure === 'function') {
+                                    const leakRes = procHelpers.validateHintTierDisclosure(payload.solution_graph.step_nodes, String(finalAns));
                                     if (!leakRes.isValid) {
                                         errors.push(`[PKG-13] Procedural note ${nid} hints disclose final answer: ${leakRes.errors.join('; ')}`);
                                     }
@@ -393,10 +463,21 @@ async function certifyChapter(params = {}) {
     const vaultRoot = getVaultRoot(__dirname);
     const chapterDir = params.chapterDir
         ? path.resolve(params.chapterDir)
-        : path.join(vaultRoot, 'Study Materials', subjectName, chapterName);
+        : resolveChapterDir(subjectName, chapterName, vaultRoot);
 
-    const declApkg = params.apkg || path.join(chapterDir, `${chapterName}_Anki.apkg`);
-    const procApkg = params.proceduralApkg || path.join(chapterDir, 'StudyLab', `${chapterName}_StudyLab_Procedural.apkg`);
+    const resolvedChapterBase = path.basename(chapterDir) || chapterName;
+    let declApkg = params.apkg || path.join(chapterDir, `${chapterName}_Anki.apkg`);
+    if (!params.apkg && !fs.existsSync(declApkg)) {
+        const altDecl = path.join(chapterDir, `${resolvedChapterBase}_Anki.apkg`);
+        if (fs.existsSync(altDecl)) declApkg = altDecl;
+    }
+    let procApkg = params.proceduralApkg || path.join(chapterDir, 'StudyLab', `${chapterName}_StudyLab_Procedural.apkg`);
+    if (!params.proceduralApkg && !fs.existsSync(procApkg)) {
+        const altProc = path.join(chapterDir, 'StudyLab', `${resolvedChapterBase}_StudyLab_Procedural.apkg`);
+        if (fs.existsSync(altProc)) procApkg = altProc;
+    }
+
+    const gateOptions = { ...params, chapterDir, subject: subjectName, chapter: chapterName };
 
     console.log('\n================================================================================');
     console.log('  STUDYSOURCECORE INDEPENDENT ADVERSARIAL CERTIFICATION HARNESS');
@@ -406,25 +487,26 @@ async function certifyChapter(params = {}) {
 
     // 1. Execute Gate 1
     console.log('--- GATE 1: Physical Completion Evidence Verification ---');
-    const gate1 = await runGate1CompletionEvidence(chapterDir, params);
+    const gate1 = await runGate1CompletionEvidence(chapterDir, gateOptions);
     console.log(`  Status: ${gate1.status === 'PASS' ? '✅ PASS' : '❌ FAIL'}`);
     if (gate1.errors.length > 0) gate1.errors.forEach(e => console.error(`    ❌ ${e}`));
 
     // 2. Execute Gate 2
     console.log('\n--- GATE 2: Adversarial Attack Matrix (ADV-01..15) ---');
-    const gate2 = await runGate2AdversarialChecks(chapterDir, procApkg, params);
+    const gate2 = await runGate2AdversarialChecks(chapterDir, procApkg, gateOptions);
     console.log(`  Status: ${gate2.status === 'PASS' ? '✅ PASS' : '❌ FAIL'}`);
     if (gate2.errors.length > 0) gate2.errors.forEach(e => console.error(`    ❌ ${e}`));
 
     // 3. Execute Gate 3
     console.log('\n--- GATE 3: Low-Level Binary Packaging Integrity (PKG-01..15) ---');
-    const gate3 = await runGate3BinaryIntegrity(declApkg, procApkg, params);
-    console.log(`  Status: ${gate3.status === 'PASS' ? '✅ PASS' : '❌ FAIL'}`);
+    const gate3 = await runGate3BinaryIntegrity(declApkg, procApkg, gateOptions);
+    const g3Icon = gate3.status === 'PASS' ? '✅ PASS' : (gate3.status === 'SKIPPED' ? '⏭️ SKIPPED' : '❌ FAIL');
+    console.log(`  Status: ${g3Icon}`);
     if (gate3.errors.length > 0) gate3.errors.forEach(e => console.error(`    ❌ ${e}`));
 
     // 4. Execute Gate 4
     console.log('\n--- GATE 4: Cross-Artifact Semantic & Fact Consistency ---');
-    const gate4 = await runGate4CrossArtifactAudit(chapterDir, params);
+    const gate4 = await runGate4CrossArtifactAudit(chapterDir, gateOptions);
     console.log(`  Status: ${gate4.status === 'PASS' ? '✅ PASS' : '❌ FAIL'}`);
     if (gate4.errors.length > 0) gate4.errors.forEach(e => console.error(`    ❌ ${e}`));
 
@@ -556,7 +638,8 @@ async function certifyAllChapters(options = {}) {
             const chPadded = rep.chapter.padEnd(28).slice(0, 28);
             const g1 = (rep.gates?.gate_1_completion_evidence?.status === 'PASS') ? 'P' : 'F';
             const g2 = (rep.gates?.gate_2_adversarial_matrix?.status === 'PASS') ? 'P' : 'F';
-            const g3 = (rep.gates?.gate_3_binary_integrity?.status === 'PASS') ? 'P' : 'F';
+            const g3Status = rep.gates?.gate_3_binary_integrity?.status;
+            const g3 = g3Status === 'PASS' ? 'P' : (g3Status === 'SKIPPED' ? 'S' : 'F');
             const g4 = (rep.gates?.gate_4_cross_artifact_consistency?.status === 'PASS') ? 'P' : 'F';
             const gatesStr = `${g1}/${g2}/${g3}/${g4}`.padStart(11);
             const errs = String(rep.summary.total_errors).padStart(6);

@@ -14,6 +14,46 @@
 const fs = require('fs');
 const path = require('path');
 
+function maskInlineCodeSpans(line) {
+  let result = '';
+  let i = 0;
+  while (i < line.length) {
+    if (line[i] === '`') {
+      let bs = 0;
+      for (let k = i - 1; k >= 0 && line[k] === '\\'; k--) bs++;
+      if (bs % 2 === 0) {
+        let tickCount = 0;
+        while (i + tickCount < line.length && line[i + tickCount] === '`') tickCount++;
+        const closer = '`'.repeat(tickCount);
+        let searchPos = i + tickCount;
+        let closeIdx = -1;
+        while (searchPos < line.length) {
+          const idx = line.indexOf(closer, searchPos);
+          if (idx === -1) break;
+          const beforeOk = idx === 0 || line[idx - 1] !== '`';
+          const afterOk = idx + tickCount >= line.length || line[idx + tickCount] !== '`';
+          if (beforeOk && afterOk) {
+            closeIdx = idx;
+            break;
+          }
+          searchPos = idx + 1;
+        }
+        if (closeIdx !== -1) {
+          result += ' '.repeat((closeIdx + tickCount) - i);
+          i = closeIdx + tickCount;
+          continue;
+        }
+        result += closer;
+        i += tickCount;
+        continue;
+      }
+    }
+    result += line[i];
+    i++;
+  }
+  return result;
+}
+
 function validateLatexContent(content, filePath = 'content.md', options = {}) {
   let effectiveOptions = options;
   let effectivePath = filePath;
@@ -97,8 +137,8 @@ function validateLatexContent(content, filePath = 'content.md', options = {}) {
 
     // Process inline math $ (skip inside active display math spans)
     if (!inDisplayMath) {
-      // Replace escaped \$ and $$ with placeholders to avoid false positives on literal dollars
-      const lineForInline = rawLine.replace(/\\\$/g, '\x01\x01').replace(/\$\$/g, '\x00\x00');
+      // Mask inline code spans (`...`), then replace escaped \$ and $$ to avoid false positives on literal dollars
+      const lineForInline = maskInlineCodeSpans(rawLine).replace(/\\\$/g, '\x01\x01').replace(/\$\$/g, '\x00\x00');
       let inInline = false;
       let inlineStart = -1;
 

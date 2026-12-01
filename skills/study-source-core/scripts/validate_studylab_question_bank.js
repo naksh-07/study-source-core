@@ -181,9 +181,9 @@ function validateQuestionBankContent(data, filePath = 'in-memory') {
         if (!q.hints || typeof q.hints !== 'object') {
             errors.push(`[MISSING_HINTS] '${tag}' is missing required 'hints' object with tier_1, tier_2, tier_3.`);
         } else {
-            const t1 = q.hints.tier1_conceptual || q.hints.principle || q.tier1_conceptual;
-            const t2 = q.hints.tier2_strategic || q.hints.operation || q.hint_tier_2;
-            const t3 = q.hints.tier3_next_step || q.hints.intermediate || q.hint_tier_3;
+            const t1 = q.hints.tier1_conceptual || q.hints.tier_1 || q.hints.principle || q.tier1_conceptual;
+            const t2 = q.hints.tier2_strategic || q.hints.tier_2 || q.hints.operation || q.hint_tier_2;
+            const t3 = q.hints.tier3_next_step || q.hints.tier_3 || q.hints.intermediate || q.hint_tier_3;
 
             if (!t1 || typeof t1 !== 'string' || t1.trim() === '') {
                 errors.push(`[MISSING_HINTS] '${tag}' is missing Hint Tier 1 (Conceptual Approach).`);
@@ -289,13 +289,13 @@ function validateQuestionBankMarkdown(content, filePath = 'in-memory') {
             errors.push(`[UNCLOSED_FRONTMATTER] YAML frontmatter is not closed with '---' in '${filePath}'`);
         } else {
             const fmText = content.substring(3, secondDelim);
-            if (!/artifact:\s*"?proceduralQuestionBank"?/i.test(fmText)) {
+            if (!/^[ \t]*artifact:[ \t]*"?proceduralQuestionBank"?[ \t]*$/mi.test(fmText)) {
                 errors.push(`[INVALID_FRONTMATTER] Frontmatter must specify 'artifact: proceduralQuestionBank' in '${filePath}'`);
             }
-            if (!/subject:\s*["']?[\w\s-]+["']?/i.test(fmText)) {
+            if (!/^[ \t]*subject:[ \t]*(?:"[^"\r\n]*\S[^"\r\n]*"|'[^'\r\n]*\S[^'\r\n]*'|[^"'\s\r\n][^\r\n]*)[ \t]*$/mi.test(fmText)) {
                 errors.push(`[INVALID_FRONTMATTER] Frontmatter missing 'subject' in '${filePath}'`);
             }
-            if (!/chapter:\s*["']?[\w\s-]+["']?/i.test(fmText)) {
+            if (!/^[ \t]*chapter:[ \t]*(?:"[^"\r\n]*\S[^"\r\n]*"|'[^'\r\n]*\S[^'\r\n]*'|[^"'\s\r\n][^\r\n]*)[ \t]*$/mi.test(fmText)) {
                 errors.push(`[INVALID_FRONTMATTER] Frontmatter missing 'chapter' in '${filePath}'`);
             }
         }

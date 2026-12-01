@@ -111,9 +111,17 @@ function validateCompletionEvidenceFile(evidencePath, options = {}) {
 
         // a. File must physically exist on disk (with fallback to .build/source-artifacts/ if packaged and archived)
         if (!fs.existsSync(targetFilePath)) {
-            const archivedTarget = path.join(baseDir, '.build', 'source-artifacts', path.basename(targetFilePath));
-            if (fs.existsSync(archivedTarget)) {
-                targetFilePath = archivedTarget;
+            const relFromBase = path.relative(baseDir, targetFilePath);
+            const isInsideBase = relFromBase && !relFromBase.startsWith('..') && !path.isAbsolute(relFromBase);
+            const archivedRelTarget = isInsideBase
+                ? path.join(baseDir, '.build', 'source-artifacts', relFromBase)
+                : null;
+            const archivedBasenameTarget = path.join(baseDir, '.build', 'source-artifacts', path.basename(targetFilePath));
+
+            if (archivedRelTarget && fs.existsSync(archivedRelTarget)) {
+                targetFilePath = archivedRelTarget;
+            } else if (fs.existsSync(archivedBasenameTarget)) {
+                targetFilePath = archivedBasenameTarget;
             } else {
                 errors.push(`[ARTIFACT_MISSING_ON_DISK] Declared artifact '${artId}' does not exist on disk: '${targetFilePath}'`);
                 stats.mismatches++;

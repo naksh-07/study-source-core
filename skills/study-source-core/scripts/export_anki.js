@@ -18,6 +18,7 @@
  */
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 
@@ -223,6 +224,39 @@ function normalizeFactText(str) {
         .toLowerCase();
 }
 
+function isPathWithinRoot(targetPath, rootDir) {
+    if (!targetPath || !rootDir) return false;
+    let resolvedTarget = path.resolve(targetPath);
+    let resolvedRoot = path.resolve(rootDir);
+    try {
+        if (fs.existsSync(resolvedRoot)) resolvedRoot = fs.realpathSync(resolvedRoot);
+        if (fs.existsSync(resolvedTarget)) resolvedTarget = fs.realpathSync(resolvedTarget);
+    } catch (_) {}
+    if (process.platform === 'win32') {
+        resolvedTarget = resolvedTarget.toLowerCase();
+        resolvedRoot = resolvedRoot.toLowerCase();
+    }
+    const rel = path.relative(resolvedRoot, resolvedTarget);
+    return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+function isPathWithinAnyRoot(targetPath, allowedRoots) {
+    return allowedRoots.some(root => isPathWithinRoot(targetPath, root));
+}
+
+function getAllowedExportRoots() {
+    return Array.from(new Set([
+        path.resolve(getVaultRoot(__dirname)),
+        path.resolve(getVaultRoot()),
+        path.resolve(os.tmpdir())
+    ]));
+}
+
+function isBoundedPhraseMatch(haystack, needle) {
+    if (!haystack || !needle || haystack.length < 3 || needle.length < 3) return false;
+    return (` ${haystack} `).includes(` ${needle} `);
+}
+
 /**
  * Filters Basic flashcards that are 1:1 verbatim or near-verbatim duplicates of Cloze flashcards
  * (same target answer AND overlapping question/statement stem), retaining the Cloze card.
@@ -256,7 +290,9 @@ function deduplicateBasicAgainstCloze(basicRows, clozeRows) {
             if (bFront === cf.strippedSentence || bCombined === cf.strippedSentence) {
                 return true;
             }
-            const answerMatchesTarget = cf.targets.some(t => t && (bBack === t || bBack.startsWith(t + ' ') || bBack.includes(t) || (t.length > 3 && t.includes(bBack))));
+            const answerMatchesTarget = Boolean(bBack) && cf.targets.some(t =>
+                t && (bBack === t || isBoundedPhraseMatch(bBack, t) || isBoundedPhraseMatch(t, bBack))
+            );
             if (answerMatchesTarget && cf.stemTokens.length >= 2) {
                 const matchedTokens = cf.stemTokens.filter(tok => bFront.includes(tok));
                 if (matchedTokens.length / cf.stemTokens.length >= 0.35) {
@@ -284,7 +320,14 @@ function deduplicateBasicAgainstCloze(basicRows, clozeRows) {
  * @returns {Promise<Object>} Export summary
  */
 async function exportChapterToAnki(chapterDir, options = {}) {
+    if (!chapterDir || typeof chapterDir !== 'string' || !chapterDir.trim()) {
+        throw new Error(`[INVALID_CHAPTER_DIR] Chapter directory must be a non-empty string.`);
+    }
+    const allowedRoots = getAllowedExportRoots();
     const resolvedChapterDir = path.resolve(chapterDir);
+    if (!isPathWithinAnyRoot(resolvedChapterDir, allowedRoots)) {
+        throw new Error(`[SECURITY_PATH_TRAVERSAL] Chapter directory '${resolvedChapterDir}' is outside allowed vault/temp roots.`);
+    }
     if (!fs.existsSync(resolvedChapterDir)) {
         throw new Error(`Chapter directory not found: ${resolvedChapterDir}`);
     }
@@ -448,6 +491,10 @@ async function exportChapterToAnki(chapterDir, options = {}) {
     if (!outputPath) {
         const targetDir = options.outputDir ? path.resolve(options.outputDir) : resolvedChapterDir;
         outputPath = path.join(targetDir, outputFilename);
+    }
+    outputPath = path.resolve(outputPath);
+    if (!isPathWithinAnyRoot(outputPath, allowedRoots)) {
+        throw new Error(`[SECURITY_PATH_TRAVERSAL] Output path '${outputPath}' is outside allowed vault/temp roots.`);
     }
 
     const outputDirname = path.dirname(outputPath);
