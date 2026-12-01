@@ -98,6 +98,10 @@ function validateMapContent(contentOrData, filePath = 'in-memory') {
         } else {
             for (let i = 0; i < crossLinks.length; i++) {
                 const cl = crossLinks[i];
+                if (!cl || typeof cl !== 'object' || Array.isArray(cl)) {
+                    errors.push(`crossLink at index ${i} must be an object.`);
+                    continue;
+                }
                 const sid = cl.sourceId;
                 const tid = cl.targetId;
                 
@@ -114,8 +118,10 @@ function validateMapContent(contentOrData, filePath = 'in-memory') {
                 }
                     
                 const clLabel = cl.label;
-                if (!clLabel) {
+                if (clLabel === undefined || clLabel === null || clLabel === '') {
                     errors.push(`crossLink from '${sid}' to '${tid}' is missing 'label'.`);
+                } else if (typeof clLabel !== 'string') {
+                    errors.push(`crossLink from '${sid}' to '${tid}' has non-string 'label'.`);
                 } else {
                     const lLower = clLabel.toLowerCase();
                     if (["related to", "associated with", "connected to", "linked to"].includes(lLower)) {
@@ -140,6 +146,10 @@ function validateMapContent(contentOrData, filePath = 'in-memory') {
             const quizIds = new Set();
             for (let i = 0; i < quizzes.length; i++) {
                 const quiz = quizzes[i];
+                if (!quiz || typeof quiz !== 'object' || Array.isArray(quiz)) {
+                    errors.push(`quizQuestion at index ${i} must be an object.`);
+                    continue;
+                }
                 const qid = quiz.id;
                 if (!qid) {
                     errors.push(`quizQuestion at index ${i} is missing 'id'.`);

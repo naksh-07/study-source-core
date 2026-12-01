@@ -104,9 +104,9 @@ function validateLatexContent(content, filePath = 'content.md', options = {}) {
     }
     if (inCodeFence) continue;
 
-    // Process display math $$ — scan across full line
+    // Process display math $$ — mask inline code spans first so `$$` in code is ignored
     let pos = 0;
-    let workLine = rawLine;
+    let workLine = maskInlineCodeSpans(rawLine);
 
     while (pos < workLine.length) {
       const ddIdx = workLine.indexOf('$$', pos);

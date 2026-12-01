@@ -196,7 +196,7 @@ function validateQuestionBankContent(data, filePath = 'in-memory') {
             }
 
             // Anti-leak check for Tier 1, Tier 2, and Tier 3
-            const answer = q.correct_answer !== undefined ? q.correct_answer : (q.correct_option || q.answer);
+            const answer = q.correct_answer !== undefined ? q.correct_answer : (q.correct_option !== undefined ? q.correct_option : q.answer);
             if (t1 && hintLeaksAnswer(t1, answer)) {
                 errors.push(`[HINT_ANSWER_LEAKAGE] '${tag}' Hint Tier 1 leaks the final answer '${answer}'.`);
             }
@@ -432,8 +432,8 @@ function validateQuestionBankMarkdown(content, filePath = 'in-memory') {
         if (tipMatch) {
             const tipContent = tipMatch[1];
             // Extract correct answer if present (bilingual & English variants)
-            const ansMatch = block.match(/>\s*\*\*(?:सही उत्तर\s*(?:\(Correct Option\))?|Correct Option|Correct Answer|Answer)\*\*:\s*(?:\*\*)?([^\n\*]+)(?:\*\*)?/i);
-            const rawAns = ansMatch ? ansMatch[1].trim() : '';
+            const ansMatch = block.match(/>\s*\*\*(?:सही उत्तर\s*(?:\(Correct Option\))?|Correct Option|Correct Answer|Answer)\*\*:\s*([^\r\n]+)/i);
+            const rawAns = ansMatch ? ansMatch[1].trim().replace(/^\*\*(.*)\*\*$/, '$1').trim() : '';
             // Strip option letter if present e.g. "(B) 35th" -> "35th"
             const cleanAns = rawAns.replace(/^\([A-Za-z0-9]+\)\s*/, '').trim();
 

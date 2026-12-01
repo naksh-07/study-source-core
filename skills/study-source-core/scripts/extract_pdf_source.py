@@ -20,10 +20,8 @@ from typing import Dict, List, Any, Optional
 
 try:
     import pdfplumber
-    import pypdf
 except ImportError:
     pdfplumber = None
-    pypdf = None
 
 
 def compute_sha256(data: bytes | str) -> str:

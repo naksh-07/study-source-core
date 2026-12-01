@@ -427,7 +427,7 @@ function checkProceduralConsistency(chapterDir, options = {}) {
         if (frontmatterMatch) {
             const subjMatch = frontmatterMatch[1].match(/(?:subject|domain):\s*(.+)/i);
             if (subjMatch) {
-                const mdDomain = subjMatch[1].trim();
+                const mdDomain = subjMatch[1].trim().replace(/^(['"])(.*)\1$/, '$2').trim();
                 if (mdDomain.toLowerCase() !== jsonData.domain.toLowerCase()) {
                     divergences.push({
                         entity: 'procedural::domain',
@@ -444,7 +444,7 @@ function checkProceduralConsistency(chapterDir, options = {}) {
         if (frontmatterMatch) {
             const chapMatch = frontmatterMatch[1].match(/chapter:\s*(.+)/i);
             if (chapMatch) {
-                const mdChapter = chapMatch[1].trim();
+                const mdChapter = chapMatch[1].trim().replace(/^(['"])(.*)\1$/, '$2').trim();
                 if (mdChapter.toLowerCase() !== jsonData.chapter.toLowerCase()) {
                     divergences.push({
                         entity: 'procedural::chapter',

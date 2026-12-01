@@ -32,7 +32,7 @@ const PATTERNS = {
 
 function stripForExtraction(text) {
   // Remove YAML frontmatter
-  text = text.replace(/^---[\s\S]*?---\n/m, '');
+  text = text.replace(/^---[\s\S]*?---\r?\n/, '');
   // Remove code fences (code content is not a knowledge invariant)
   text = text.replace(/```[\s\S]*?```/g, '');
   // Simplify wikilinks to just their text

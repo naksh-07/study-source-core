@@ -93,20 +93,22 @@ function parseNumericValue(val) {
     if (typeof val === 'number') return isNaN(val) ? null : val;
     if (!val || typeof val !== 'string') return null;
 
-    const cleaned = cleanText(val).replace(/,/g, '');
-    
-    // Check fraction like 1/2 or 3/4
-    const fracMatch = cleaned.match(/^([+-]?\d+(?:\.\d+)?)\s*\/\s*([+-]?\d+(?:\.\d+)?)$/);
+    const preClean = val.replace(/\u2212/g, '-').replace(/,/g, '').replace(/\$+/g, '').trim();
+
+    // Check fraction like 1/2 or 3/4 before cleanText strips '/'
+    const fracMatch = preClean.match(/^([+-]?\d+(?:\.\d+)?)\s*\/\s*([+-]?\d+(?:\.\d+)?)$/);
     if (fracMatch) {
         const denom = parseFloat(fracMatch[2]);
-        if (denom !== 0) return parseFloat(fracMatch[1]) / denom;
+        return denom !== 0 ? parseFloat(fracMatch[1]) / denom : null;
     }
 
-    // Check percentage like 50%
-    const pctMatch = cleaned.match(/^([+-]?\d+(?:\.\d+)?)\s*%$/);
+    // Check percentage like 50% before cleanText strips '%'
+    const pctMatch = preClean.match(/^([+-]?\d+(?:\.\d+)?)\s*%$/);
     if (pctMatch) {
         return parseFloat(pctMatch[1]) / 100;
     }
+
+    const cleaned = cleanText(val).replace(/,/g, '');
 
     // Extract first valid floating point number
     const numMatch = cleaned.match(/[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/);
@@ -164,6 +166,88 @@ function detectHintBoilerplate(hintText) {
 }
 
 /**
+ * Strips a leading MCQ option prefix such as "(B) ", "[B] ", "B) ", or "B. ".
+ */
+function stripOptionPrefix(str) {
+    return String(str).trim().replace(/^(?:[\(\[]\s*[A-Z]\s*[\)\]]|[A-Z][\)\.:])\s*/i, '').trim();
+}
+
+/**
+ * Resolves an MCQ option letter and text value from a target (index, letter, prefixed string, or option text).
+ */
+function resolveOptionFromTarget(target, options, allowNumericIndex = false) {
+    if (target === undefined || target === null) return null;
+
+    if (allowNumericIndex && typeof target === 'number') {
+        if (Number.isInteger(target) && target >= 0 && target < options.length) {
+            return {
+                letter: String.fromCharCode(65 + target),
+                value: options[target],
+                extraValues: [stripOptionPrefix(options[target])]
+            };
+        }
+        return null;
+    }
+
+    const trimmed = String(target).trim();
+    if (!trimmed) return null;
+
+    // 1. Standalone option letter: "B", "(B)", "[B]", "B)", "B." (A..Z)
+    const pureLetterMatch = trimmed.match(/^[\(\[]?\s*([A-Z])\s*[\)\].:]?$/i);
+    if (pureLetterMatch) {
+        const letter = pureLetterMatch[1].toUpperCase();
+        const idx = letter.charCodeAt(0) - 65;
+        if (idx >= 0 && idx < options.length) {
+            return {
+                letter,
+                value: options[idx],
+                extraValues: [stripOptionPrefix(options[idx])]
+            };
+        }
+        if (allowNumericIndex && idx >= 0 && idx < 26) {
+            return { letter, value: null, extraValues: [] };
+        }
+    }
+
+    // 2. Prefixed option letter + value: "(B) 20 N", "[B] 20 N", "B) 20 N", "B. 20 N"
+    const prefixedMatch = trimmed.match(/^(?:[\(\[]\s*([A-Z])\s*[\)\]]|([A-Z])[\)\.:])\s*(.+)$/i);
+    if (prefixedMatch) {
+        const letter = (prefixedMatch[1] || prefixedMatch[2]).toUpperCase();
+        const rest = prefixedMatch[3].trim();
+        const idx = letter.charCodeAt(0) - 65;
+        if (idx >= 0 && idx < options.length) {
+            return {
+                letter,
+                value: options[idx],
+                extraValues: [rest, stripOptionPrefix(options[idx])]
+            };
+        }
+        return { letter, value: rest, extraValues: [rest] };
+    }
+
+    // 3. Match option text against options array
+    if (Array.isArray(options) && options.length > 0) {
+        const cleanTarget = cleanText(trimmed).toLowerCase();
+        const strippedTarget = cleanText(stripOptionPrefix(trimmed)).toLowerCase();
+        const idx = options.findIndex(o => {
+            const cleanOpt = cleanText(o).toLowerCase();
+            const cleanOptStripped = cleanText(stripOptionPrefix(o)).toLowerCase();
+            return (cleanTarget && (cleanOpt === cleanTarget || cleanOptStripped === cleanTarget)) ||
+                (strippedTarget && (cleanOpt === strippedTarget || cleanOptStripped === strippedTarget));
+        });
+        if (idx >= 0) {
+            return {
+                letter: String.fromCharCode(65 + idx),
+                value: options[idx],
+                extraValues: [stripOptionPrefix(options[idx])]
+            };
+        }
+    }
+
+    return null;
+}
+
+/**
  * Detects if a hint leaks the terminal answer, numerical value, or correct option key (ADV-11 / ADV-KU-08).
  * 
  * @param {string} hintText - Hint content to inspect
@@ -184,37 +268,34 @@ function detectHintLeak(hintText, terminalAnswer, options = [], correctOption = 
     const candidateAnswers = [];
     if (terminalAnswer !== undefined && terminalAnswer !== null) {
         candidateAnswers.push(terminalAnswer);
+        const strippedTerminal = stripOptionPrefix(terminalAnswer);
+        if (strippedTerminal && strippedTerminal !== String(terminalAnswer).trim()) {
+            candidateAnswers.push(strippedTerminal);
+        }
     }
     if (correctOption !== undefined && correctOption !== null) {
         candidateAnswers.push(correctOption);
     }
 
-    // If correct option is an index (0, 1, 2, 3), map to option value and letter
+    // Resolve correct option letter and value from correctOption, or fall back to terminalAnswer
     let correctLetter = null;
     let correctValue = null;
+    const optList = Array.isArray(options) ? options : [];
 
-    if (Array.isArray(options) && options.length > 0) {
-        if (typeof correctOption === 'number' && correctOption >= 0 && correctOption < options.length) {
-            correctValue = options[correctOption];
-            correctLetter = String.fromCharCode(65 + correctOption);
-            candidateAnswers.push(correctValue);
-        } else if (typeof correctOption === 'string') {
-            const letterMatch = correctOption.trim().match(/^([A-D])$/i);
-            if (letterMatch) {
-                correctLetter = letterMatch[1].toUpperCase();
-                const idx = correctLetter.charCodeAt(0) - 65;
-                if (idx >= 0 && idx < options.length) {
-                    correctValue = options[idx];
-                    candidateAnswers.push(correctValue);
-                }
-            } else {
-                // Match option text
-                const idx = options.findIndex(o => cleanText(o).toLowerCase() === cleanText(correctOption).toLowerCase());
-                if (idx >= 0) {
-                    correctLetter = String.fromCharCode(65 + idx);
-                    correctValue = options[idx];
-                }
-            }
+    const fromCorrect = resolveOptionFromTarget(correctOption, optList, true);
+    const fromTerminal = (!fromCorrect || !fromCorrect.letter)
+        ? resolveOptionFromTarget(terminalAnswer, optList, false)
+        : null;
+    const resolved = fromCorrect || fromTerminal;
+
+    if (resolved) {
+        correctLetter = resolved.letter;
+        correctValue = resolved.value;
+        if (resolved.value !== undefined && resolved.value !== null) {
+            candidateAnswers.push(resolved.value);
+        }
+        for (const extra of resolved.extraValues || []) {
+            if (extra) candidateAnswers.push(extra);
         }
     }
 
@@ -238,11 +319,12 @@ function detectHintLeak(hintText, terminalAnswer, options = [], correctOption = 
 
     // 3. Option Letter Leak Check (e.g. "Choose Option B", "Answer is (C)")
     if (correctLetter) {
+        const letterToken = `(?:\\b${correctLetter}\\b|[\\(\\[]${correctLetter}[\\)\\]])`;
         const optionLeakRegexes = [
-            new RegExp(`\\b(?:option|choice|letter|select|choose|pick)\\s+[\\(\\[]?${correctLetter}[\\)\\]]?\\b`, 'i'),
-            new RegExp(`\\b[\\(\\[]?${correctLetter}[\\)\\]]?\\s+is\\s+(?:the\\s+)?(?:correct|answer|true|right)\\b`, 'i'),
-            new RegExp(`\\b(?:answer|solution)\\s+is\\s+[\\(\\[]?${correctLetter}[\\)\\]]?\\b`, 'i'),
-            new RegExp(`\\bcorrect\\s+choice\\s+is\\s+${correctLetter}\\b`, 'i')
+            new RegExp(`\\b(?:option|choice|letter|select|choose|pick)\\s+${letterToken}`, 'i'),
+            new RegExp(`${letterToken}\\s+is\\s+(?:the\\s+)?(?:correct|answer|true|right)\\b`, 'i'),
+            new RegExp(`\\b(?:answer|solution)\\s+is\\s+${letterToken}`, 'i'),
+            new RegExp(`\\bcorrect\\s+choice\\s+is\\s+${letterToken}`, 'i')
         ];
 
         for (const regex of optionLeakRegexes) {

@@ -190,7 +190,7 @@ function normalizeQuestionItem(q, patternMap = {}, index = 0) {
         difficulty,
         question: questionText,
         options,
-        correct_answer: q.correct_answer !== undefined ? q.correct_answer : (q.correct_option || q.answer),
+        correct_answer: q.correct_answer !== undefined ? q.correct_answer : (q.correct_option !== undefined ? q.correct_option : q.answer),
         recognition_signals,
         expected_method,
         decision_points,

@@ -84,7 +84,7 @@ async function validateApkgContent(apkgBuffer, filePath = 'in-memory', options =
 
         // Reverse check: every numerical entry in zip must be mapped in mediaMap
         for (const zf of Object.keys(zip.files)) {
-            if (/^\d+$/.test(zf) && !mediaMap.hasOwnProperty(zf)) {
+            if (/^\d+$/.test(zf) && !Object.prototype.hasOwnProperty.call(mediaMap, zf)) {
                 errors.push(`Zip archive contains unmapped media entry '${zf}' not registered in 'media' map.`);
             }
         }
